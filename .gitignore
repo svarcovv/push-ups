@@ -33,3 +33,4 @@ training.json
 *.p12
 *.secret
 *.token
+*.exe

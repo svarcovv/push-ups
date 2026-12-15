@@ -10,7 +10,7 @@ import nodemailer from 'nodemailer';
 
 const directory=dirname(fileURLToPath(import.meta.url));
 const root=resolve(directory,'../web/dist');
-const download=resolve(directory,'push-ups-windows.zip');
+const download=resolve(directory,'push-ups-Setup.exe');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const cookieName='__Host-pushups';
 const lifetime=30*24*3600;
@@ -170,7 +170,7 @@ export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Min
    if(path==='/download/windows'){
     check(!setup&&req.method==='GET'&&readMember(req).me,'Сначала войди в клуб.',401);
     const bytes=await readFile(download);
-    res.writeHead(200,{'Content-Type':'application/zip','Content-Disposition':'attachment; filename="push-ups-windows.zip"','Content-Length':bytes.length});
+    res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="push-ups-Setup.exe"','Content-Length':bytes.length});
     return res.end(bytes);
    }
    if(!path.startsWith('/api/')){

@@ -72,7 +72,7 @@ def unpack(archive, dest, runtime=None):
             path.chmod(0o755 if rel == "bin/node" else 0o644)
         for rel in ["bin/node", "cloud/server.mjs", "cloud/backup.py", "cloud/club-setup.env",
                     "web/dist/index.html", "web/dist/paper.js", "cloud/publish.py",
-                    "cloud/push-ups-windows.zip", "cloud/node_modules/nodemailer/package.json",
+                    "cloud/push-ups-Setup.exe", "cloud/node_modules/nodemailer/package.json",
                     *["cloud/" + unit for unit in FILES]]:
             require((dest / rel).is_file(), "Missing file: " + rel)
         return manifest["release"]

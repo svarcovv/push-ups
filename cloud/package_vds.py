@@ -39,14 +39,16 @@ def windows_archive(executable):
     return result.getvalue()
 
 
-def build(node_tgz, destination, executable):
+def build(node_tgz, destination, setup):
     if sha(node_tgz.read_bytes()) != SHA:
         raise ValueError("Check the Node.js archive hash")
     library = CLOUD / "node_modules/nodemailer"
     meta = json.loads((CLOUD / "package.json").read_text(encoding="utf-8-sig"))
     if json.loads((library / "package.json").read_text())["version"] != meta["dependencies"]["nodemailer"]:
         raise ValueError("Install locked dependencies in cloud first")
-    windows = windows_archive(executable)
+    windows = setup.read_bytes()
+    if windows[:2] != b"MZ" or setup.name != "push-ups-Setup.exe":
+        raise ValueError("Build push-ups-Setup.exe with setup/build.py first")
     files = {}
 
     def add(path, data):
@@ -68,7 +70,7 @@ def build(node_tgz, destination, executable):
                 if not member.isfile():
                     raise ValueError("Missing runtime")
                 add(name if name=="bin/node" else "bin/NODE-LICENSE", tar.extractfile(member).read())
-        add("cloud/push-ups-windows.zip", windows)
+        add("cloud/push-ups-Setup.exe", windows)
         for name in APP:
             add("cloud/"+name, (CLOUD/name).read_bytes())
         dist = PROJECT / "web/dist"
@@ -81,7 +83,6 @@ def build(node_tgz, destination, executable):
             if path.is_file() and not path.is_symlink():
                 add("cloud/node_modules/nodemailer/"+path.relative_to(library).as_posix(),path.read_bytes())
         write("manifest.json",json.dumps({"release":meta["version"],"runtime":NODE,"files":files},sort_keys=True).encode())
-    destination.with_name("push-ups-windows.zip").write_bytes(windows)
     return sha(destination.read_bytes())
 
 
@@ -124,11 +125,11 @@ if __name__ == "__main__":
     parser.add_argument("node",type=Path)
     parser.add_argument("destination",type=Path)
     parser.add_argument("--target")
-    parser.add_argument("--windows", type=Path, default=PROJECT/"app/push-ups.exe")
+    parser.add_argument("--setup", type=Path)
     args=parser.parse_args()
     args.destination.mkdir(parents=True,exist_ok=True)
     file=args.destination/"push-ups-vds.pyz"
-    result=build(args.node,file,args.windows)
+    result=build(args.node,file,args.setup or args.destination/"push-ups-Setup.exe")
     if args.target:
         (args.destination/"Install-push-ups.cmd").write_text(launcher(file.name,result,args.target),
                                                                encoding="ascii",newline="\r\n")

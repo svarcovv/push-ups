@@ -98,7 +98,7 @@ function unlock(){
 }
 function settings(){
  const paired=isIsland&&me.id==='island'&&journal?.link?.linked;
- const actions=isClub?`${session.download?'<a class="minor" href="/download/windows" download>Скачать для Windows</a>':''}
+ const actions=isClub?`${session.download?'<a class="minor" href="/download/windows" download>Скачать установщик для Windows</a>':''}
  <button class="primary wide" data-do="pair">${icon('laptop')}Подключить островок</button>
  ${session.devices.map(d=>`<div class="device">ПК · ${escapeText(d.tag)} <button data-do="unpair" data-id="${d.tag}">Отключить</button></div>`).join('')}
  <button class="minor" data-do="import">Загрузить журнал вручную</button>`:
@@ -118,7 +118,7 @@ function settings(){
  <h3>Цвет маркера</h3><div class="swatches">${[['sun','Медовый','#ffd158'],['lilac','Сиреневый','#c1abff'],['mint','Мятный','#86dfbe'],['peach','Персиковый','#ffab86']].map(([id,name,c])=>`<button aria-label="${name}" aria-pressed="${palette===id}" data-do="accent" data-value="${id}" style="--swatch:${c}">${palette===id?icon('check'):''}</button>`).join('')}</div>
  <button class="textAction" data-do="doodle" aria-pressed="${paperRoot.dataset.doodles!=='off'}">${paperRoot.dataset.doodles!=='off'?icon('check'):icon('plus')}Рисунки на полях</button>
  </section><section class="paper windows"><h2>${icon('laptop',30)}Островок на ПК</h2>
- ${isClub?'<p class="hint">Распакуй архив, запусти push-ups.exe и введи код в кабинете на ПК. Подходы попадут сюда автоматически.</p>':''}${actions}</section></div>`;
+ ${isClub?'<p class="hint">Запусти push-ups-Setup.exe и введи код в профиле дневника на ПК. Подходы попадут сюда автоматически.</p>':''}${actions}</section></div>`;
 }
 
 function menu(type,current,choices,label){

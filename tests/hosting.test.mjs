@@ -89,3 +89,18 @@ test('База на диске сохраняет профиль и тренир
   }finally{await app.stop()}
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
+test('Установщик доступен только после входа',async t=>{
+ const {url,login}=await live(t);
+ const file=url+'/download/windows';
+ assert.equal((await fetch(file)).status,401);
+ const cookie=await login(account);
+ const data=await fetch(file,{headers:{Cookie:cookie}});
+ if(data.status===404){
+  const {existsSync}=await import('node:fs');
+  assert.equal(existsSync(new URL('../cloud/push-ups-Setup.exe',import.meta.url)),false);
+  return;
+ }
+ assert.equal(data.status,200);
+ assert.equal(data.headers.get('content-disposition'),'attachment; filename="push-ups-Setup.exe"');
+ assert.equal(Buffer.from(await data.arrayBuffer()).subarray(0,2).toString(),'MZ');
+});

@@ -24,6 +24,8 @@ namespace PushUps
             menu.Items.Add("Открыть статистику", null, delegate { OpenDashboard(); });
             menu.Items.Add(startup);
             menu.Items.Add(animation);
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add("push-ups " + typeof(Program).Assembly.GetName().Version.ToString(3)).Enabled = false;
             menu.Items.Add("Закрыть push-ups", null, delegate { Close(); });
             menu.Opening += delegate {
                 try { startup.Checked = StartupRegistration.IsEnabled(); startup.Enabled = true; }
