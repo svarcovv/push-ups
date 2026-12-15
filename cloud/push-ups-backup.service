@@ -1,0 +1,22 @@
+[Unit]
+Description=Local SQLite backup for push-ups
+ConditionPathExists=/var/lib/push-ups/club.sqlite
+
+[Service]
+Type=oneshot
+User=pushups
+Group=pushups
+ExecStart=/usr/bin/python3 -I /opt/push-ups/current/cloud/backup.py
+UMask=0077
+NoNewPrivileges=true
+PrivateNetwork=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/push-ups
+CPUQuota=10%
+MemoryMax=96M
+Nice=15
+IOWeight=10
+TimeoutStartSec=120

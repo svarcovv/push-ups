@@ -1,0 +1,40 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Собрать push-ups",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/d",
+        "/c",
+        "Build.cmd"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Открыть островок",
+      "type": "process",
+      "command": "${workspaceFolder}\\app\\push-ups.exe",
+      "problemMatcher": []
+    },
+    {
+      "label": "Проверить статистику и сервер",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "--test",
+        "tests/stats.test.cjs",
+        "tests/server.test.mjs",
+        "tests/hosting.test.mjs",
+        "tests/club.test.mjs"
+      ],
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}

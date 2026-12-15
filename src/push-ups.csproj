@@ -1,0 +1,51 @@
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <AssemblyName>push-ups</AssemblyName>
+    <RootNamespace>PushUps</RootNamespace>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <OutputPath>..\app\</OutputPath>
+    <Optimize Condition="'$(Configuration)' == 'Release'">true</Optimize>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Smoke)' == 'true'">
+    <DefineConstants>ISLAND_SMOKE</DefineConstants>
+    <StartupObject>PushUps.IslandSmoke</StartupObject>
+    <OutputType>Exe</OutputType>
+    <OutputPath>..\tests\build\</OutputPath>
+    <IntermediateOutputPath>obj\Smoke\</IntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="..\tests\IslandSmoke.cs" Condition="'$(Smoke)' == 'true'" />
+    <Compile Include="StatisticsServer.cs" />
+    <Compile Include="Tray.cs" />
+    <Compile Include="ClubSync.cs" />
+    <Compile Include="CounterStore.cs" />
+    <Compile Include="DesktopPresence.cs" />
+    <Compile Include="IslandPreferences.cs" />
+    <Compile Include="StartupRegistration.cs" />
+    <Compile Include="IslandWindow.xaml.cs">
+      <DependentUpon>IslandWindow.xaml</DependentUpon>
+    </Compile>
+    <Page Include="IslandWindow.xaml" />
+    <None Include="app.ico" />
+    <None Include="app.manifest" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

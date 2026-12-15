@@ -1,0 +1,137 @@
+﻿<Window x:Class="PushUps.IslandWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="push-ups" Language="ru-RU"
+    SizeToContent="WidthAndHeight" WindowStartupLocation="Manual"
+    WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
+    ShowInTaskbar="False" ShowActivated="False"
+    UseLayoutRounding="True" SnapsToDevicePixels="True"
+    FontFamily="Segoe UI" TextOptions.TextFormattingMode="Display"
+    Loaded="PositionIsland" SizeChanged="PositionIsland" Closed="OnClosed">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Ink" Color="#F7FAFC" />
+        <SolidColorBrush x:Key="ButtonHover" Color="#32FFFFFF" />
+        <SolidColorBrush x:Key="ButtonPress" Color="#48FFFFFF" />
+        <LinearGradientBrush x:Key="GlassFill" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Offset="0" Color="#95292C2E" />
+            <GradientStop Offset="1" Color="#A31B1D1F" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="GlassOutline" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Offset="0" Color="#63FFFFFF" />
+            <GradientStop Offset="1" Color="#30F5F8FA" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="ButtonFill" Color="#16FFFFFF" />
+        <LinearGradientBrush x:Key="ButtonOutline" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Offset="0" Color="#42FFFFFF" />
+            <GradientStop Offset="1" Color="#21FFFFFF" />
+        </LinearGradientBrush>
+        <DropShadowEffect x:Key="InkHalo" Color="#0B1419" ShadowDepth="0" BlurRadius="2" Opacity="0.9" />
+
+        <Style x:Key="IslandButton" TargetType="Button">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            <Setter Property="Background" Value="{StaticResource ButtonFill}" />
+            <Setter Property="BorderBrush" Value="{StaticResource ButtonOutline}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle">
+                <Setter.Value>
+                    <Style>
+                        <Setter Property="Control.Template">
+                            <Setter.Value>
+                                <ControlTemplate>
+                                    <Border CornerRadius="5" BorderBrush="#EDF8FF" BorderThickness="1" />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" CornerRadius="5"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource ButtonHover}" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource ButtonPress}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ButtonIcon" TargetType="Path">
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+            <Setter Property="StrokeThickness" Value="1.6" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Effect" Value="{StaticResource InkHalo}" />
+        </Style>
+    </Window.Resources>
+
+    <Grid ClipToBounds="True">
+        <Border x:Name="Island" Margin="0,6,0,5" Height="34" CornerRadius="9"
+            BorderBrush="{StaticResource GlassOutline}" Background="{StaticResource GlassFill}"
+            BorderThickness="1" Padding="7,0,3,0" ContextMenuOpening="RefreshContextMenu">
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="IslandSlide" />
+            </Border.RenderTransform>
+            <Border.ContextMenu>
+                <ContextMenu>
+                    <MenuItem x:Name="StartupItem" Header="Запускать при входе в Windows"
+                        IsCheckable="True" Click="ToggleStartup" />
+                    <MenuItem x:Name="AnimationItem" Header="Анимация островка"
+                        IsCheckable="True" Click="ToggleAnimation" />
+                    <Separator />
+                    <MenuItem Header="Закрыть островок" Click="CloseIsland" />
+                </ContextMenu>
+            </Border.ContextMenu>
+
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="CountReadout" AutomationProperties.AutomationId="TotalCount"
+                    MinWidth="56" Margin="0,0,6,0" FontSize="17" FontWeight="SemiBold"
+                    Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"
+                    TextAlignment="Center" Foreground="{StaticResource Ink}" Effect="{StaticResource InkHalo}" />
+
+                <Button x:Name="SubtractButton" Style="{StaticResource IslandButton}"
+                    AutomationProperties.AutomationId="Subtract" AutomationProperties.Name="Убавить на 1"
+                    ToolTip="Убавить на 1" Click="Subtract" IsEnabled="False">
+                    <Canvas Width="16" Height="16">
+                        <Path Style="{StaticResource ButtonIcon}" Data="M 4,8 H 12" />
+                    </Canvas>
+                </Button>
+                <Button x:Name="AddButton" Style="{StaticResource IslandButton}" Margin="4,0,0,0"
+                    AutomationProperties.AutomationId="Add" AutomationProperties.Name="Добавить 1"
+                    ToolTip="Добавить 1" Click="Add">
+                    <Canvas Width="16" Height="16">
+                        <Path Style="{StaticResource ButtonIcon}" Data="M 4,8 H 12 M 8,4 V 12" />
+                    </Canvas>
+                </Button>
+
+                <Button Style="{StaticResource IslandButton}" Margin="4,0,0,0"
+                    AutomationProperties.AutomationId="Statistics" AutomationProperties.Name="Открыть статистику"
+                    ToolTip="Открыть статистику" Click="OpenStatistics">
+                    <Canvas Width="16" Height="16">
+                        <Path Style="{StaticResource ButtonIcon}" Data="M 3.5,12 V 9 M 8,12 V 6.5 M 12.5,12 V 4" />
+                    </Canvas>
+                </Button>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
