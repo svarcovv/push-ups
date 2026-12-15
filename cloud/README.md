@@ -10,7 +10,7 @@
 
 ## Установка на Ubuntu
 
-1. Собери островок через `Build.cmd`, установи зависимости в `cloud` и скачай официальный архив `node-v24.24.0-linux-x64.tar.xz`.
+1. Собери установщик через `python setup/build.py`, установи зависимости в `cloud` и скачай официальный архив `node-v24.24.0-linux-x64.tar.xz`.
 2. Из корня проекта выполни `python cloud/package_vds.py node-v24.24.0-linux-x64.tar.xz dist`. Скрипт проверит SHA-256 архива.
 3. Передай `dist/push-ups-vds.pyz` на сервер, сверь SHA-256 и запусти `sudo /usr/bin/python3 -I ./push-ups-vds.pyz --install`.
 4. Для push-ups.fun направь записи A для `@` и `www` на сервер. Убедись, что установлены Nginx и Certbot, а порты 80 и 443 доступны.
