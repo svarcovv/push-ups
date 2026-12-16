@@ -42,7 +42,9 @@ namespace PushUps
             CountReadout.Text = club.Goal > 0 ? club.Today + " / " + club.Goal : total.ToString("N0", CultureInfo.GetCultureInfo("ru-RU"));
             SubtractButton.IsEnabled = total > 0;
             AddButton.IsEnabled = total < long.MaxValue;
-            CountReadout.ToolTip = "Всего " + total + " · Сегодня " + club.Today + (club.Goal > 0 ? " из " + club.Goal : "");
+            int reps = store.OpenReps(DateTime.Now);
+            CountReadout.ToolTip = "Всего " + total + " · Сегодня " + club.Today + (club.Goal > 0 ? " из " + club.Goal : "")
+                + (reps > 0 ? "\nТекущий подход · " + reps + ". Завершить можно правой кнопкой." : "");
             tray.Text = club.Goal > 0 ? "push-ups · Сегодня " + club.Today + " / " + club.Goal : "push-ups · Всего " + total;
         }
 
@@ -58,6 +60,12 @@ namespace PushUps
         }
         private void Add(object sender, RoutedEventArgs e) { Adjust(true); }
         private void Subtract(object sender, RoutedEventArgs e) { Adjust(false); }
+
+        private void FinishSet(object sender, RoutedEventArgs e)
+        {
+            try { store.FinishSet(DateTime.Now); UpdateReadout(); }
+            catch (Exception ex) { Notify("Не удалось завершить подход", ex.Message); }
+        }
 
         private void PositionIsland(object sender, RoutedEventArgs e) { PositionIsland(); }
         private void PositionIsland()

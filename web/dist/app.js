@@ -28,7 +28,7 @@ function toast(message){
 }
 function themeLabel(){
  const dark=document.documentElement.dataset.theme==='dark';
- $('#theme').innerHTML=icon(dark?'sun':'moon',25);
+ $('#theme').innerHTML=icon(dark?'sun':'moon',22);
  $('#theme').setAttribute('aria-label',dark?'Светлая тема':'Тёмная тема');
  $('meta[name="theme-color"]').content=dark?'#202126':'#faf9f2';
 }
@@ -133,7 +133,7 @@ function render(){
  else body=`<div class="friendsGrid">${board(true)}${friendActivity()}</div>`;
  main.innerHTML=notice+body+footer();
  if(lastPage!==page()&&!calm.matches){
-  main.firstElementChild?.animate([{opacity:0,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:270,easing:'cubic-bezier(.2,.8,.2,1)'});
+  main.firstElementChild?.animate([{opacity:0},{opacity:1}],{duration:150,easing:'ease-out'});
  }
  lastPage=page();
 }
@@ -175,9 +175,15 @@ function chart(){
   <div class="plot ${range===30?'dense':''}">${lines}<div class="bars">${bars}</div></div>
   <div class="chartFoot"><span><i></i>Отжимания</span><span class="miss">${icon('close',17)}Без подходов</span><strong>Всего ${number(Stats.span(view.m,today,range))}</strong></div></section>`;
 }
+function entryActions(p,s){
+ if(s.island)return '<small class="fromPC">с ПК</small>';
+ if(p.id!==me.id)return '';
+ const split=s.day===today&&s.reps>1?`<button class="iconBtn" title="Разделить подход" aria-label="Разделить подход в ${s.time}" data-do="split" data-id="${s.id}">${icon('split',19)}</button>`:'';
+ return `<span class="entryActions">${split}<button class="iconBtn" aria-label="Удалить подход в ${s.time}" data-do="remove" data-id="${s.id}">${icon('trash',19)}</button></span>`;
+}
 function list(p,day){
  const entries=p.sets.filter(s=>s.day===day).sort((a,b)=>b.time.localeCompare(a.time));
- return entries.length?entries.map(s=>`<div class="entry"><time>${s.time}</time><b>${s.reps} ${plural(s.reps,'отжимание','отжимания','отжиманий')}</b>${s.island?'<small class="fromPC">с ПК</small>':p.id===me.id?`<button class="iconBtn" aria-label="Удалить подход в ${s.time}" data-do="remove" data-id="${s.id}">${icon('trash',19)}</button>`:''}</div>`).join(''):'<p class="hint">В этот день подходов пока нет.</p>';
+ return entries.length?entries.map(s=>`<div class="entry"><time>${s.time}</time><b>${s.reps} ${plural(s.reps,'отжимание','отжимания','отжиманий')}</b>${entryActions(p,s)}</div>`).join(''):'<p class="hint">В этот день подходов пока нет.</p>';
 }
 function history(p,day,home){
  return `<section class="paper history"><div class="heading"><h2>${icon('history',26)}${home?'Подходы за сегодня':dayLabel(day)}</h2>${home?'<a href="#calendar">Календарь</a>':''}</div>${list(p,day)}</section>`;
@@ -207,7 +213,7 @@ function friendActivity(){
  ${people.map(p=>`<div class="dots"><button data-do="player" data-id="${p.id}">${escapeText(p.name)}</button>${period(today,7).map(d=>{
  const v=p.m.days[d],status=v?'yes':d===today?'pending':d<p.m.since?'none':'no';
  return `<button data-do="peerday" data-id="${p.id}" data-day="${d}" class="${status}" aria-label="${escapeText(p.name)}, ${dayLabel(d)}, ${v||0}">${v|| (status==='no'?icon('close',18):'-')}</button>`}).join('')}</div>`).join('')}
- <p class="hint">Крестик - день без подходов. Прочерк - день ещё идёт или профиль ещё не существовал.</p></section>`;
+ <p class="hint">Крестик отмечает дни без подходов. Прочерк ставим за сегодня и до создания профиля.</p></section>`;
 }
 function show(title,html){
  $('#inside').innerHTML=`<div class="heading"><h2 id="modalName">${title}</h2><button class="iconBtn" type="button" aria-label="Закрыть" data-do="close">${icon('close')}</button></div>${html}<p class="error" role="alert"></p>`;
@@ -241,23 +247,23 @@ function profile(create=false){
  const p=create?{name:'',avatar:local.people.length,goal:100}:me;
  show(create?'Новый профиль':'Мой профиль',`<form id="profileForm" data-create="${create}">
  <label>Имя<input name="name" value="${escapeText(p.name)}" maxlength="20" required autocomplete="nickname" autofocus></label>
- <fieldset><legend>Аватар</legend><div class="avatars">${Array.from({length:7},(_,i)=>`<label><input type="radio" name="avatar" value="${i}" ${p.avatar===i?'checked':''} aria-label="${['Привидение','Кот','Лягушка','Мишка','Заяц','Енот','Цыплёнок'][i]}">${avatar(i,40)}</label>`).join('')}</div></fieldset>
+ <fieldset><legend>Аватар</legend><div class="avatars">${Art.avatarNames.map((name,i)=>`<label><input type="radio" name="avatar" value="${i}" ${p.avatar===i?'checked':''} aria-label="${name}">${avatar(i,40)}</label>`).join('')}</div></fieldset>
  <label>Цель на день<input type="number" inputmode="numeric" name="goal" value="${p.goal}" min="1" max="9999" required></label>
  ${create?'<p class="hint">Локальный профиль без пароля. На этом устройстве все участники смогут переключаться между профилями.</p>':''}
  <button class="primary wide" type="submit">${create?'Создать профиль':'Сохранить'}</button></form>`);
 }
-function add(day=today){
+function add(){
  const now=new Date();
  show('Добавить подход',`<form id="setForm">
  <label for="reps">Сколько отжиманий?</label>
  <div class="stepper"><button type="button" data-do="minus" aria-label="Убавить одно">${icon('minus')}</button><input id="reps" name="reps" type="text" maxlength="4" pattern="[1-9][0-9]{0,3}" required value="10" inputmode="numeric" autofocus><button type="button" data-do="plus" aria-label="Добавить одно">${icon('plus')}</button></div>
  <div class="quick">${[5,10,15,20,30].map(n=>`<button type="button" data-do="quick" data-value="${n}">${n}</button>`).join('')}</div>
- ${dateTimeFields(day,pad(now.getHours())+':'+pad(now.getMinutes()))}
+ ${timeField(pad(now.getHours())+':'+pad(now.getMinutes()))}
  ${mode==='demo'?'<p class="hint">Подход сохранится в демо. <button data-do="real" type="button">Мой дневник</button></p>':''}
  <button type="submit" class="primary wide">Записать подход</button></form>`);
 }
 function showDay(day,p=view){
- show(dayLabel(day)+' · '+(p.m.days[day]||0),`<p class="person">${avatar(p.avatar,36)}${escapeText(p.name)}</p>${list(p,day)}${p.id===me.id?`<button class="primary wide" data-do="add" data-day="${day}">${icon('plus')}Добавить подход</button>`:''}`);
+ show(dayLabel(day)+' · '+(p.m.days[day]||0),`<p class="person">${avatar(p.avatar,36)}${escapeText(p.name)}</p>${list(p,day)}${p.id===me.id&&day===today?`<button class="primary wide" data-do="add">${icon('plus')}Добавить подход</button>`:''}`);
 }
 function enterClub(data){
  session=data;today=data.today;month=today.slice(0,7);selected=null;
@@ -281,6 +287,11 @@ async function mutate(type,body){
  const p=data.people.find(p=>p.id===data.me);
  if(type==='add')p.sets.push({...body,id:uid()});
  if(type==='remove')p.sets=p.sets.filter(s=>s.id!==body.id);
+ if(type==='split'){
+  const pos=p.sets.findIndex(s=>s.id===body.id),record=p.sets[pos];
+  if(!record||record.reps!==body.total||record.day!==today||key(new Date())!==today)throw Error('Подход изменился. Открой его заново.');
+  p.sets.splice(pos,1,{...record,reps:body.first},{...record,id:uid(),reps:record.reps-body.first});
+ }
  if(type==='profile')Object.assign(p,body);
  saveLocal(data);
 }
@@ -366,13 +377,24 @@ document.addEventListener('submit',async e=>{
    }else await mutate('profile',p);
    modal.close();if(form.dataset.create==='true')goHome();else render();toast('Профиль сохранён');return;
   }
+  if(form.id==='splitForm'){
+   const first=Number(data.first),total=Number(form.dataset.total);
+   if(!Number.isInteger(first)||first<1||first>=total)throw Error('В каждом подходе должно быть хотя бы одно повторение.');
+   await mutate('split',{id:form.dataset.id,total,first});
+   modal.close();render();toast('Записано два подхода. Сумма не изменилась.');return;
+  }
   if(form.id==='setForm'){
-   await mutate('add',{day:data.day,time:data.time,reps:+data.reps});
+   if(!isClub&&today!==key(new Date()))throw Error('День сменился. Открой форму заново.');
+   await mutate('add',{day:today,time:data.time,reps:+data.reps});
    modal.close();render();toast('Подход записан · +'+data.reps);
   }
  }catch(err){fail(err)}finally{busy=false;btn.disabled=false}
 });
 document.addEventListener('input',e=>{
+ if(e.target.id==='splitFirst'){
+  const n=Number(e.target.value),total=Number(e.target.form.dataset.total);
+  $('#splitRest').textContent=Number.isInteger(n)&&n>0&&n<total?total-n:'…';
+ }
  if(e.target.id==='reps')e.target.value=e.target.value.replace(/[^0-9]/g,'').replace(/^0+/,'').slice(0,4);
  if(e.target.matches('#signupForm input[name=code]')){
   e.target.value=e.target.value.replace(/[^0-9]/g,'').slice(0,6);
@@ -420,13 +442,23 @@ document.addEventListener('click',async e=>{
    case 'edit':profile(false);break;
    case 'demo':mode='demo';selected=null;modal.close();goHome();break;
    case 'switch':storage.save(localKey,{...local,me:id});local.me=id;localView();break;
-   case 'add':add(day||today);break;
+   case 'add':add();break;
    case 'quick':$('#reps').value=value;break;
    case 'plus':case 'minus':$('#reps').value=Math.min(9999,Math.max(1,Number($('#reps').value)+(act==='plus'?1:-1)));break;
    case 'mine':selected=null;goHome();break;
    case 'player':selected=id;goHome();break;
    case 'peerday':showDay(day,people.find(p=>p.id===id));break;
    case 'day':showDay(day);break;
+   case 'split':{
+    const set=me.sets.find(s=>s.id===id&&s.day===today&&!s.island);
+    if(!set||set.reps<2)return;
+    const first=Math.floor(set.reps/2);
+    show('Разделить подход',`<form id="splitForm" data-id="${id}" data-total="${set.reps}">
+     <p>Сегодня в ${set.time} · ${set.reps} ${plural(set.reps,'повторение','повторения','повторений')}</p>
+     <label>Первый подход<input id="splitFirst" type="number" inputmode="numeric" name="first" min="1" max="${set.reps-1}" required autofocus value="${first}"></label>
+     <div>Второй подход · <output id="splitRest" for="splitFirst">${set.reps-first}</output></div>
+     <button class="primary wide">Разделить</button></form>`);break;
+   }
    case 'remove':{
     const s=me.sets.find(s=>s.id===id);
     show('Удалить подход?',`<p>${dayLabel(s.day)} в ${s.time} · ${s.reps} отжиманий. Статистика пересчитается.</p><button class="primary wide" data-do="confirm" data-id="${id}">Удалить подход</button><button class="minor" data-do="close">Отмена</button>`);break;

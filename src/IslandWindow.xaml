@@ -94,6 +94,8 @@
             </Border.RenderTransform>
             <Border.ContextMenu>
                 <ContextMenu>
+                    <MenuItem x:Name="FinishSetItem" Header="Завершить подход" Click="FinishSet" />
+                    <Separator />
                     <MenuItem x:Name="StartupItem" Header="Запускать при входе в Windows"
                         IsCheckable="True" Click="ToggleStartup" />
                     <MenuItem x:Name="AnimationItem" Header="Анимация островка"
@@ -118,7 +120,7 @@
                 </Button>
                 <Button x:Name="AddButton" Style="{StaticResource IslandButton}" Margin="4,0,0,0"
                     AutomationProperties.AutomationId="Add" AutomationProperties.Name="Добавить 1"
-                    ToolTip="Добавить 1" Click="Add">
+                    ToolTip="Добавить 1. Чтобы завершить подход, нажми правой кнопкой." Click="Add">
                     <Canvas Width="16" Height="16">
                         <Path Style="{StaticResource ButtonIcon}" Data="M 4,8 H 12 M 8,4 V 12" />
                     </Canvas>

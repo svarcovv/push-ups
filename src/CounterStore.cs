@@ -91,6 +91,46 @@ namespace PushUps
                 revision = state.revision + 1, sets = new List<Workout>(state.sets) };
         }
 
+        private static bool IsOpen(Workout last, DateTime when)
+        {
+            if (last == null || !last.quick || last.day != Day(when)) return false;
+            long elapsed = when.ToUniversalTime().Ticks - last.tick;
+            return elapsed >= 0 && elapsed < TimeSpan.FromSeconds(60).Ticks;
+        }
+
+        internal int OpenReps(DateTime when)
+        {
+            var last = state.sets.LastOrDefault();
+            return IsOpen(last, when) ? last.reps : 0;
+        }
+
+        private static Workout Part(Workout source, string id, int reps)
+        {
+            return new Workout { id = id, day = source.day, time = source.time, reps = reps,
+                quick = false, tick = source.tick };
+        }
+
+        internal void FinishSet(DateTime when)
+        {
+            var last = state.sets.LastOrDefault();
+            if (!IsOpen(last, when)) return;
+            var next = Copy();
+            next.sets[next.sets.Count - 1] = Part(last, last.id, last.reps);
+            Commit(next);
+        }
+
+        internal void Split(string id, int total, int first, DateTime when)
+        {
+            int index = state.sets.FindIndex(s => s.id == id);
+            if (index < 0 || first < 1 || first >= total) throw new ArgumentException();
+            var source = state.sets[index];
+            if (source.day != Day(when) || source.reps != total) throw new ArgumentException();
+            var next = Copy();
+            next.sets[index] = Part(source, id, first);
+            next.sets.Insert(index + 1, Part(source, Guid.NewGuid().ToString("N"), total - first));
+            Commit(next);
+        }
+
         public void Add(int reps, DateTime when, bool quick)
         {
             if (reps < 1 || reps > 9999 || Total > long.MaxValue - reps)
@@ -98,8 +138,7 @@ namespace PushUps
             var next = Copy();
             var last = next.sets.LastOrDefault();
             long tick = when.ToUniversalTime().Ticks;
-            bool join = quick && last != null && last.quick && last.day == Day(when)
-                && tick >= last.tick && tick - last.tick < TimeSpan.FromSeconds(60).Ticks && last.reps + reps <= 9999;
+            bool join = quick && IsOpen(last, when) && last.reps + reps <= 9999;
             var record = new Workout { day = Day(when), time = when.ToString("HH:mm", CultureInfo.InvariantCulture),
                 id = join ? last.id : Guid.NewGuid().ToString("N"), reps = reps + (join ? last.reps : 0),
                 quick = quick, tick = tick };

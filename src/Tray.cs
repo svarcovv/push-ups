@@ -60,6 +60,9 @@ namespace PushUps
 
         private void RefreshContextMenu(object sender, RoutedEventArgs e)
         {
+            int reps = store.OpenReps(DateTime.Now);
+            FinishSetItem.IsEnabled = reps > 0;
+            FinishSetItem.Header = reps > 0 ? "Завершить подход · " + reps : "Нет активного подхода";
             AnimationItem.IsChecked = animate;
             try { StartupItem.IsChecked = StartupRegistration.IsEnabled(); StartupItem.IsEnabled = true; }
             catch (Exception) { StartupItem.IsEnabled = false; }

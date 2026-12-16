@@ -108,7 +108,7 @@ export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Min
  let sends=[];
  function validateProfile({name,avatar,goal}){
     check(typeof name==='string'&&name.trim().length>=1&&name.trim().length<=20&&!/[\u0000-\u001f]/.test(name),'Введи имя от 1 до 20 символов.');
-    check(Number.isInteger(avatar)&&avatar>=0&&avatar<7&&Number.isInteger(goal)&&goal>=1&&goal<=9999,'Выбери аватар и цель от 1 до 9999.');
+    check(Number.isInteger(avatar)&&avatar>=0&&avatar<10&&Number.isInteger(goal)&&goal>=1&&goal<=9999,'Выбери аватар и цель от 1 до 9999.');
  }
  const validDevice=d=>typeof d==='string'&&/^[a-f0-9]{32}$/.test(d);
  const requests=new Map();
@@ -345,8 +345,21 @@ export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Min
     validateProfile(input);
     query('UPDATE members SET name=?,avatar=?,goal=? WHERE id=?').run(name.trim(),avatar,goal,me.id);
    }else if(path==='/api/add'){
-    check(validSet(input,day()),'Проверь дату, время и количество отжиманий.');
+    const today=day();
+    check(input.day===today,'Новый подход можно записать только за сегодня.');
+    check(validSet(input,today),'Проверь время и количество отжиманий.');
     query('INSERT INTO workouts(member,id,day,time,reps) VALUES(?,?,?,?,?)').run(me.id,randomUUID(),input.day,input.time,input.reps);
+   }else if(path==='/api/split'){
+    const {id,total,first}=input;
+    check(typeof id==='string'&&Number.isInteger(first)&&Number.isInteger(total)&&first>0&&first<total,'Проверь число повторений.');
+    const entry=query('SELECT day,time,reps FROM workouts WHERE member=? AND id=? AND device IS NULL').get(me.id,id);
+    check(entry&&entry.day===day()&&entry.reps===total,'Подход изменился или недоступен. Обнови дневник.',409);
+    db.exec('BEGIN IMMEDIATE');
+    try{
+     query('UPDATE workouts SET reps=? WHERE member=? AND id=?').run(first,me.id,id);
+     query('INSERT INTO workouts(member,id,day,time,reps) VALUES(?,?,?,?,?)').run(me.id,randomUUID(),entry.day,entry.time,total-first);
+     db.exec('COMMIT');
+    }catch(error){db.exec('ROLLBACK');throw error}
    }else if(path==='/api/remove'){
     check(typeof input.id==='string'&&query('DELETE FROM workouts WHERE device IS NULL AND member=? AND id=?').run(me.id,input.id).changes===1,'Подход не найден.',404);
    }else if(path==='/api/import')reimport(me.id,input);

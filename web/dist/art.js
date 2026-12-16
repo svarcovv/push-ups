@@ -4,12 +4,13 @@ const Art = (() => {
     laptop:'M4 16V4h16v12M4 16l-3 4h22l-3-4H4ZM9 8l2 3 4-4',key:'M16 3a5 5 0 1 1-3 9L5 20H2v-4l9-8a5 5 0 0 1 5-5Zm1 4h.3',
     eye:'M2 12Q12 -3 22 12 12 27 2 12Zm7 0a3 3 0 1 0 6 0 3 3 0 0 0-6 0',hide:'M3 3l18 18M3 12q2-4 5-5m3-2q7 0 11 7l-4 4m-3 2q-7 3-13-6',
     clock:'M12 2a10 10 0 1 0 .1 20A10 10 0 0 0 12 2ZM12 6v6l4 2',
+    split:'M12 21v-6Q12 11 8 8L4 4m0 6V4h6m2 11Q12 11 16 8l4-4m-6 0h6v6',
     home:'M3 11 12 3l9 8M5 10v10l5 .2v-6l4-.2v6h5V10',
     chart:'M3 3v18h18M8 16v-5m5 5V5m5 11V8',
     calendar:'M5 5l14-.3q2 0 2 2L20.8 19q0 2-2 2L5 21q-2 0-2-2V7q0-2 2-2ZM3 10h18M8 3v4m8-4v4M7 14h1m4 0h1m4 0h.2M7 17h1m4 0h1',
     group:'M6 17c-4-1-5 1-5 3M5 7a3 3 0 1 0 .1 6M18 7a3 3 0 1 1 0 6M18 17q5-1 5 3M5 21q0-6 7-6t7 6M12 3a4.2 4.2 0 1 0 .1 8.4A4.2 4.2 0 0 0 12 3Z',
-    moon:'M20.7 14.5A9.1 9.1 0 0 1 9.6 3.2a9.3 9.3 0 1 0 11.1 11.3ZM17 2v5m-2.5-2.5h5m1 3.5v3M19 9.5h3',
-    sun:'M12 7a5 5 0 1 0 .1 10A5 5 0 0 0 12 7ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+    moon:'M20.7 14.6A9 9 0 0 1 9.4 3.3a9 9 0 1 0 11.3 11.3Z',
+    sun:'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 1 0 0-9ZM12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42',
     down:'m6 9 6 6 6-6',plus:'M4 12h16M12 4v16',minus:'M4 12h16',close:'M5 5l14 14m0-14L5 19',back:'m15 5-7 7 7 7',next:'m9 5 7 7-7 7',check:'m4 12 5 5L20 6',
     trash:'M3 6h18M9 5V3h6v2M6 7l1 14h10l1-14m-8 3v7m4-7v7',
     edit:'m3 21 5-1L21 7l-4-4L4 16ZM14 6l4 4',
@@ -27,22 +28,26 @@ const Art = (() => {
     ['#d4ebce','<path fill="#ae8565" d="M11 19C0 10 17 4 18 14q6-2 11 0c6-11 17 0 9 6 11 26-40 25-27-1Z"/><path fill="#ffe1b9" d="M16 31q1-6 8-6t8 6q-1 6-8 6t-8-6Z"/><path d="M17 22v2m14-2v2m-9 4h4l-2 2Z M24 30v2m-3 0q1 2 3 0 2 2 3 0"/>'],
     ['#e1ddfa','<path fill="#fffcf9" d="M12 24Q4 6 12 6q4 0 9 14h6Q30 2 37 7q4 4-1 17c16 21-40 22-24 0Z"/><path d="M17 28v2m14-2v2m-10 3q2 3 3 0 2 3 3 0"/><path d="m13 12 3 6m17 0 2-6" stroke="#fe918a"/>'],
     ['#ffd4ab','<path fill="#aaa9c1" d="M9 24Q7 7 15 16q9-4 16 0 10-10 8 9 4 13-15 14Q6 38 9 24Z"/><path fill="#fff" d="M10 24q4-8 14-2 8-6 14 2v6q-6 12-14 3-10 10-14-3Z"/><path d="M16 25v2m16-2v2m-11 2h6l-3 3Z"/>'],
-    ['#9fded5','<path fill="#ffdf53" d="M10 30Q6 15 20 14l-2-5 6 3 4-5 1 7q13 2 11 16-2 10-15 10T10 30Z"/><path d="M17 22v3m14-3v3"/><path fill="#ff9345" d="m20 28 5-3 5 3-6 4Z"/>']
+    ['#9fded5','<path fill="#ffdf53" d="M10 30Q6 15 20 14l-2-5 6 3 4-5 1 7q13 2 11 16-2 10-15 10T10 30Z"/><path d="M17 22v3m14-3v3"/><path fill="#ff9345" d="m20 28 5-3 5 3-6 4Z"/>'],
+    ['#c5dfd9','<path fill="#ef6256" d="M17 17C8 8 19 5 21 11 22 2 31 3 29 12 39 5 40 16 32 19Z"/><path fill="#fffdf4" d="M10 28C10 10 38 10 38 28Q38 39 24 39T10 28Z"/><path d="M17 23v2m14-2v2"/><path fill="#ed604b" d="M24 31c-10 10 10 10 0 0Z"/><path fill="#ffb632" d="m18 29 6-4 6 4-6 4Z"/>'],
+    ['#b2d8ec','<path fill="#fffef0" d="M10 31C8 23 10 12 21 12l-2-4q6 0 8 5c12 2 12 14 10 18q-2 8-14 8t-13-8Z"/><path d="M17 21v2m13-2v2"/><path fill="#ffac46" d="M12 29q3-4 10-3 5-2 9 2l4 2q-2 6-16 5-12-1-7-6Z"/><path fill="none" stroke-width="1.35" d="M13 31q8 2 17 0"/>'],
+    ['#f7d8ba','<path fill="#fa9a9e" d="M12 25Q4 19 8 10q8-1 13 7m6 0q5-8 13-7 4 9-4 15"/><path fill="#ffb8bb" d="M8 28Q8 13 24 13T40 28Q40 40 24 40T8 28Z"/><path d="M16 23v2m16-2v2"/><ellipse cx="24" cy="31" rx="8" ry="5.5" fill="#f58993"/><path d="M21 30v2m6-2v2"/>']
   ];
+  const avatarNames=['Привидение','Кот','Лягушка','Мишка','Заяц','Енот','Цыплёнок','Петух','Утка','Свинка'];
   function avatar(n,size=44) {
     const [bg,face]=faces[n]||faces[0];
-    return `<svg class="avatar" style="--s:${size}px" viewBox="0 0 48 48" aria-hidden="true" stroke="#282626" fill="#282626" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9"><path fill="${bg}" d="M24 2C54 1 53 47 24 46-5 46-5 3 24 2Z"/>${face}</svg>`;
+    return `<svg class="avatar" style="--s:${size}px" viewBox="0 0 48 48" aria-hidden="true" stroke="#282626" fill="#282626" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9"><circle fill="${bg}" cx="24" cy="24" r="22.5"/>${face}</svg>`;
   }
   const pictures={
-    fire:'<path fill="#ff684e" d="M22 3q12 6 10 19l6-6q10 22-10 27C8 49-1 27 15 15q0 5 4 6 6-8 3-18Z"/><path fill="#ffdc54" d="M25 25q12 14-1 18-11-3-4-13l2 4Z"/>',
-    cup:'<path fill="#ffd457" d="m10 8 27-1-1 12C33 38 11 30 11 18Zm11 21h5l1 8 7 1v4H14v-4l6-1Z"/><path d="M10 12H4q-1 12 10 11m23-12h6q1 11-10 12"/><path fill="#fff6c1" d="m23 11 2 4 5 1-4 3 1 5-4-3-5 3 1-5-3-3 5-1Z"/>',
-    arm:'<path fill="#ffb37c" d="M9 36q-4-8 1-17l6-12q5-4 11 0l2 8-6 2-4-3-1 11q6-6 11-2 11-8 15 6v8Q28 46 9 36Z"/><path d="M19 24q-2 3-1 6m11-7 3 3m-7-10-2-5m13 0 3-6m0 10 5-3"/>',
-    crown:'<path fill="#ffd855" d="M8 32 4 13l11 8 8-15 9 14 12-9-5 20ZM9 36l29-1-1 5-27 1Z"/><path d="m20 25 3-4 4 4-3 4Z" fill="#ff7356"/>',
-    graph:'<path d="M5 6 6 41l37-1"/><path fill="#8bbafa" d="M11 35V24h6v10Zm11 0-1-18 6-1 1 18Zm11-1-1-23 6-1 2 24Z"/><path d="m10 18 11-7 3 1 9-8"/>',
-    star:'<path fill="#ffda54" d="m23 3 6 13 14 1-10 11 3 15-13-7-13 8 3-16L2 18l15-2Z"/><path d="M19 23v3m8-3v3m-7 4q4 3 7 0"/>'
+    fire:'<path d="M24 3c1 10-13 13-13 26a13 13 0 0 0 26 0c0-5-2-10-6-15 0 5-2 7-4 8 3-8 1-14-3-19Z"/><path fill="var(--hot)" d="M24 26c-2 5-6 7-6 11a6 6 0 0 0 12 0c0-4-3-8-6-11Z"/>',
+    cup:'<path d="M13 11H5v4c0 6 4 10 11 10m19-14h8v4c0 6-4 10-11 10M24 31v9m-9 1h18"/><path fill="var(--hot)" d="M13 7h22v12a11 11 0 0 1-22 0Z"/>',
+    arm:'<path d="M5 19v10m38-10v10M15 24h18"/><rect x="7" y="12" width="8" height="24" rx="3" fill="var(--hot)"/><rect x="33" y="12" width="8" height="24" rx="3" fill="var(--hot)"/>',
+    crown:'<path fill="var(--hot)" d="M10 32 5 12l11 8 8-13 8 13 11-8-5 20Z"/><path d="M11 39h26"/>',
+    graph:'<path d="M6 6v35h36"/><path d="M13 34V23h6v11Zm10 0V15h6v19Zm10 0V7h6v27Z" fill="var(--blue)"/>',
+    star:'<path d="m19 21-9 18 9-2 5 6 5-6 9 2-9-18"/><circle cx="24" cy="17" r="13" fill="var(--hot)"/><path stroke="#302f3c" d="m18 17 4 4 8-8"/>'
   };
   function pic(type,size=38) {
-    return `<svg aria-hidden="true" class="pic" width="${size}" height="${size}" viewBox="0 0 48 48" stroke="#292622" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${pictures[type]}</svg>`;
+    return `<svg aria-hidden="true" class="pic" width="${size}" height="${size}" viewBox="0 0 48 48" stroke="var(--pencil)" fill="none" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">${pictures[type]}</svg>`;
   }
-  return {icon,avatar,pic};
+  return {icon,avatar,avatarNames,pic};
 })();

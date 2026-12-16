@@ -18,7 +18,7 @@ namespace PushUps
         }
 
         [STAThread]
-        public static int Main()
+        public static int Main(string[] args)
         {
             // Temporary journal, no preference changes and no Startup registration.
             var folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "test-" + Guid.NewGuid().ToString("N"));
@@ -33,6 +33,22 @@ namespace PushUps
             Require(journal.sets.Count == 3 && journal.sets[0].reps == 2, "one minute / midnight boundaries");
             store.Subtract(); store.Subtract();
             Require(new CounterStore(folder).Read()==44, "durable total after restart");
+            var sets = new CounterStore(Path.Combine(folder, "sets"));
+            sets.Read();
+            for (int i=0; i<40; i++) sets.Add(1,t,true);
+            Require(sets.OpenReps(t)==40, "quick clicks form one set");
+            var first = new JavaScriptSerializer().Deserialize<Journal>(sets.Snapshot()).sets[0];
+            sets.Split(first.id,40,20,t);
+            var split = new JavaScriptSerializer().Deserialize<Journal>(sets.Upload(true));
+            Require(split.sets.Count==2 && split.sets[0].reps==20 && split.sets[1].reps==20 &&
+                    split.sets[0].id!=split.sets[1].id && sets.Total==40, "split preserves total and uploads both sets");
+            try { sets.Split(first.id,40,20,t); throw new Exception("Stale split accepted"); }
+            catch (ArgumentException) {}
+            sets.Add(1,t,true);
+            sets.FinishSet(t);
+            sets.Add(1,t.AddSeconds(1),true);
+            Require(sets.OpenReps(t.AddSeconds(1))==1 && sets.Total==42, "explicit finish separates consecutive sets");
+            if (Array.IndexOf(args, "--store-only") >= 0) return 0;
             var app = new Application();
             var island = new IslandWindow(store, false);
             app.MainWindow = island;
@@ -92,7 +108,7 @@ namespace PushUps
                     web.Headers["Content-Type"]="application/json";
                     web.Headers["Origin"]=StatisticsServer.Url.TrimEnd('/');
                     web.Headers["X-Push-Ups"]="1";
-                    var result=web.UploadString(StatisticsServer.Url+"api/add","{\"day\":\"2026-01-03\",\"time\":\"11:30\",\"reps\":16}");
+                    var result=web.UploadString(StatisticsServer.Url+"api/add",json.Serialize(new {day=DateTime.Today.ToString("yyyy-MM-dd"),time="11:30",reps=16}));
                     IslandSmoke.Require(json.Deserialize<Journal>(result).sets.Count==2,"record one full set");
                 }
             });

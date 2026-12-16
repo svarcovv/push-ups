@@ -75,7 +75,7 @@ namespace PushUps
                     { response.StatusCode = 403; return; }
                     bool get = request.HttpMethod == "GET" && path == "/api/island";
                     bool pairing = path == "/api/pair" || path == "/api/unlink";
-                    bool post = request.HttpMethod == "POST" && (path == "/api/add" || path == "/api/remove" || pairing);
+                    bool post = request.HttpMethod == "POST" && (path == "/api/add" || path == "/api/remove" || path == "/api/split" || pairing);
                     if (!get && !post) { response.StatusCode = 404; return; }
                     Dictionary<string,object> body = null;
                     if (post)
@@ -104,10 +104,12 @@ namespace PushUps
                                 DateTime when;
                                 if (!DateTime.TryParseExact((string)body["day"]+" "+(string)body["time"],
                                     "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out when)
-                                    || when.Date > DateTime.Today || !(body["reps"] is int))
+                                    || when.Date != DateTime.Today || !(body["reps"] is int))
                                     throw new ArgumentException();
                                 store.Add((int)body["reps"], when, false);
                             }
+                            else if (path == "/api/split")
+                                store.Split((string)body["id"], (int)body["total"], (int)body["first"], DateTime.Now);
                             else store.Remove((string)body["id"]);
                             changed();
                         }

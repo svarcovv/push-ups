@@ -8,8 +8,8 @@ using System.Windows.Interop;
 [assembly: System.Reflection.AssemblyTitle("push-ups")]
 [assembly: System.Reflection.AssemblyProduct("push-ups")]
 [assembly: System.Reflection.AssemblyDescription("Дневник отжиманий для Windows")]
-[assembly: System.Reflection.AssemblyVersion("0.3.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.3.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.3.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.3.2.0")]
 
 namespace PushUps
 {

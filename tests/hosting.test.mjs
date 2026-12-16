@@ -80,7 +80,7 @@ test('База на диске сохраняет профиль и тренир
    await app.api('request-code',{email:account});
    const {cookie}=await app.api('verify',{email:account,code,login:'me01',password:crypto.randomUUID(),profile:{name:'Игрок',goal:100,avatar:1}});
    await app.api('profile',{name:'Игрок',avatar:4,goal:30},cookie);
-   await app.api('add',{reps:9,day:'2026-12-12',time:'10:00'},cookie);
+   await app.api('add',{reps:9,day:'2026-12-15',time:'10:00'},cookie);
    const before=await app.api('state',null,cookie);
    await app.stop();app=await start();
    const fresh=await app.api('state',null,cookie,before.tag);

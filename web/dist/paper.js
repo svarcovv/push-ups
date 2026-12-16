@@ -1,56 +1,33 @@
 'use strict';
 const paperRoot=document.documentElement;
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
-let sheet=null;
 function changeTheme(force){
  const next=force||(paperRoot.dataset.theme==='dark'?'light':'dark');
  if(next===paperRoot.dataset.theme)return;
- const paint=()=>{
-  paperRoot.dataset.theme=next;
-  try{localStorage.setItem('push.theme',next)}catch{}
-  themeLabel();
-  document.querySelectorAll('[data-do="chooseTheme"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===next)));
- };
- if(sheet)sheet.skipTransition();
- if(!document.startViewTransition||calm.matches){paint();return}
- const turn=sheet=document.startViewTransition(paint);
- turn.ready.then(()=>{
-   const edge=Array.from({length:103},(_,i)=>[i/102,Math.sin(i*12.341)*3+Math.sin(i*4.76)*4+Math.sin(i*.2)*4]);
-   const cut=x=>'polygon(0 0,'+edge.map(([y,n])=>
-    `calc(${x+(y-.5)*12}% + ${n}px) ${y*100}%`).join(',')+',0 100%)';
-   paperRoot.animate([{clipPath:cut(113)},{clipPath:cut(-13)}],{
-    duration:790,easing:'cubic-bezier(.58,.07,.22,.97)',fill:'both',pseudoElement:'::view-transition-old(root)'
-   });
- }).catch(()=>{});
- turn.finished.finally(()=>{if(sheet===turn)sheet=null});
+ paperRoot.dataset.theme=next;
+ try{localStorage.setItem('push.theme',next)}catch{}
+ themeLabel();
+ document.querySelectorAll('[data-do="chooseTheme"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===next)));
 }
 
 function drawMargins(){
  const paths=[
-  ['sky','M9 49Q30 36 96 10L63 88 47 60 29 72 30 55Z M30 55 96 10 47 60M30 71l9-15 M7 72l11-12m-5 25 7-9'],
-  ['coral','M42 13q6 23 10 29l26 2-23 13 3 26-18-19-24 9 13-21L9 34l26 6Z M79 8v22M68 19l21-1M78 77l3 13m-9-6 15-2'],
-  ['ink','M9 39l12-1v22l-12 1ZM22 29l11 1-1 40-10-1ZM33 45l34 2v10L32 55ZM69 30l11 1-2 41-11-2ZM80 40l11 1-2 22-10-1M13 18 5 9m26 8 2-12m49 78 7 9m-19-9 1 11'],
-  ['sky','M3 19C49 1 85 61 48 62 12 63 42 13 76 41Q99 59 79 90M65 70 77 94 96 77'],
-  ['green','M19 11 15 79M35 13 33 78M52 15 51 84M71 17 70 82M8 70 87 27M14 78 83 36'],
-  ['ink','M23 35C39 10 85 26 77 58 70 86 26 87 20 57Q16 44 26 32 M39 42l-1 7m22-9-1 6M34 57q18 23 33-1M12 28 4 21M30 15l-4-10M54 15l3-12M76 22l8-10M86 44l10-4M83 69l10 5M64 83l5 11M39 85l-3 10M17 76l-7 9M12 52l-9 1']
+  'M12 36C48 12 95 8 103 20S55 58 26 58Q2 58 31 39T92 20M29 69Q46 56 96 48M61 67l24-8',
+  'M32 13L16 79M48 9 31 76M64 8 47 74M81 5 64 72M8 62Q49 41 100 19',
+  'M9 49Q32 17 42 21C51 26 21 68 34 68S73 9 81 13 54 74 66 66Q85 43 90 43L105 35M32 83Q59 71 104 64',
+  'M14 24C82 5 95 60 59 60S57 5 95 21Q116 40 77 84M74 63 76 86 99 76'
  ];
- document.querySelector('#doodles').innerHTML=paths.map(([color,d],i)=>`<svg class="sketch s${i} ${color}" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/><path opacity=".36" transform="translate(1.6 -1.3)" stroke-width="1.4" d="${d}"/></svg>`).join('');
+ document.querySelector('#doodles').innerHTML=paths.map((d,i)=>`<svg class="sketch s${i}" viewBox="0 0 116 96" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`).join('');
 }
 drawMargins();
 function goalRing(done,goal){
  const percent=Math.min(100,Math.floor(done/goal*100));
  return `<div class="ring" role="progressbar" aria-label="Дневная цель" aria-valuenow="${Math.min(done,goal)}" aria-valuemax="${goal}">
- <svg viewBox="0 0 200 200" aria-hidden="true">
- <defs><pattern id="shading" patternUnits="userSpaceOnUse" width="5" height="6" patternTransform="rotate(32)"><path d="M1 0v6" stroke="#264b4b" opacity=".27" stroke-width="1.7"/></pattern></defs>
- <g fill="none" transform="rotate(-91 100 100)">
- <circle cx="100" cy="100" r="77" stroke="var(--pencil)" stroke-width="26"/>
+ <svg viewBox="0 0 200 200" aria-hidden="true" fill="none">
+ <circle cx="100" cy="100" r="77" stroke="var(--pencil)" stroke-width="25"/>
  <circle cx="100" cy="100" r="77" stroke="var(--track)" stroke-width="21"/>
- ${percent?`<circle cx="100" cy="100" r="77" pathLength="100" stroke="var(--green)" stroke-width="21" stroke-dasharray="${percent} 100"/><circle cx="100" cy="100" r="77" pathLength="100" stroke="url(#shading)" stroke-width="21" stroke-dasharray="${percent} 100"/>`:''}
- <ellipse cx="99" cy="101" rx="89" ry="90" stroke="var(--pencil)" stroke-width="1.6"/>
- <ellipse cx="101" cy="99" rx="66" ry="65" stroke="var(--pencil)" stroke-width="1.4"/>
- </g></svg><strong>${percent}<small>%</small></strong>
- <svg class="sparks" viewBox="0 0 65 54" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="4"><path d="m8 24 6-20m7 28L44 9M31 43l25-6"/></svg>
- </div>`;
+ ${percent?`<circle cx="100" cy="100" r="77" transform="rotate(-90 100 100)" pathLength="100" stroke="var(--green)" stroke-width="21" stroke-dasharray="${percent} 100"/>`:''}
+ </svg><strong>${percent}<small>%</small></strong></div>`;
 }
 
 function passField(label,name='password',current=false){
@@ -85,7 +62,7 @@ function gateForm(step){
  <button class="primary wide">${icon('mail')}Получить код</button></form>
  <div class="alternate" id="signupLogin">Уже есть аккаунт? <button data-do="login">Войти</button></div>
  <div class="alternate codeActions" hidden><button data-do="resend">Отправить код ещё раз</button><button data-do="editSignup">Изменить данные</button></div>`;
- gate.innerHTML=`<section class="paper entryCard" role="dialog" aria-labelledby="gateTitle"><span class="tape"></span><img class="sticker" src="assets/mark.svg" width="74" height="74" alt=""><h1 id="gateTitle">${title}</h1>${form}</section>`;
+ gate.innerHTML=`<section class="paper entryCard" role="dialog" aria-labelledby="gateTitle"><h1 id="gateTitle">${title}</h1>${form}</section>`;
  (gate.querySelector('form')||gate.firstElementChild).insertAdjacentHTML('beforeend','<p class="error" role="alert"></p>');
  gate.scrollTop=0;
  if(moving)gate.querySelector('input')?.focus({preventScroll:true});
@@ -121,9 +98,7 @@ function behindGate(){
  document.querySelector('#account').hidden=true;
  document.querySelector('#nav').innerHTML='';
  if(!gateMode){
-   const example=seed();
-   people=example.people.map(p=>({...p,m:metrics(p,today)}));me=view=people[0];
-   main.innerHTML=dashboard(false);
+   main.replaceChildren();
    me=view=null;people=[];
    gateForm(setupMode?'setup':'login');
  }
@@ -168,21 +143,11 @@ function closePickers(inside=null){
   p.hidden=true;p.parentElement.querySelector('[aria-expanded]').setAttribute('aria-expanded','false');
  });
 }
-function datePanel(ym){
- const d=date(ym+'-01'),n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
- const first=(d.getDay()+6)%7;
- const chosen=document.querySelector('#setForm input[name=day]').value;
- return `<div class="pickerMonth"><button type="button" aria-label="Назад на месяц" data-do="pickMonth" data-value="${key(shiftMonth(d,-1)).slice(0,7)}" ${ym<='2000-01'?'disabled':''}>${icon('back')}</button><b>${d.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</b><button type="button" aria-label="Вперёд на месяц" data-do="pickMonth" data-value="${key(shiftMonth(d,1)).slice(0,7)}" ${ym>=today.slice(0,7)?'disabled':''}>${icon('next')}</button></div>
- <div class="miniCal">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(t=>'<b>'+t+'</b>').join('')}${'<i></i>'.repeat(first)}${Array.from({length:n},(_,i)=>{
- const tag=ym+'-'+pad(i+1);return `<button type="button" data-do="pickDate" data-day="${tag}" aria-pressed="${tag===chosen}" ${tag>today?'disabled':''}>${i+1}</button>`
- }).join('')}</div>`;
-}
-function shiftMonth(d,n){return new Date(d.getFullYear(),d.getMonth()+n,1,12)}
 function timePanel(time){
  return `<div class="clock">${['Часы','Минуты'].map((label,i)=>`<div><b>${label}</b><div class="clockList">${Array.from({length:i?60:24},(_,n)=>`<button type="button" data-do="pickTime" data-id="${i}" data-value="${pad(n)}" aria-pressed="${time.split(':')[i]===pad(n)}">${pad(n)}</button>`).join('')}</div></div>`).join('')}</div><button type="button" data-do="doneTime" class="minor">Готово</button>`;
 }
-function dateTimeFields(day,time){
- return `<div class="fields">${[['day','Дата',day,dayLabel(day),'calendar'],['time','Время',time,time,'clock']].map(([field,label,value,text,sym])=>`<div class="choice"><b>${label}</b><input type="hidden" name="${field}" value="${value}"><button type="button" data-do="pop" data-id="${field}" aria-expanded="false"><span>${text}</span>${icon(sym,20)}</button><div class="pickPanel" hidden></div></div>`).join('')}</div>`;
+function timeField(time){
+ return `<div class="choice"><b>Время сегодня</b><input type="hidden" name="time" value="${time}"><button type="button" data-do="pop" aria-expanded="false"><span>${time}</span>${icon('clock',20)}</button><div class="pickPanel" hidden></div></div>`;
 }
 document.addEventListener('pointerdown',e=>closePickers(e.target.closest('.picker,.choice')));
 document.addEventListener('keydown',e=>{
@@ -207,7 +172,7 @@ function pickerAction(button,act,id,value,day){
    if(pane.hidden)return true;
    if(act==='drop'){pane.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});return true}
    const stored=button.parentElement.querySelector('input').value;
-   pane.innerHTML=id==='day'?datePanel(stored.slice(0,7)):timePanel(stored);
+   pane.innerHTML=timePanel(stored);
    pane.querySelectorAll('.clockList').forEach(c=>c.scrollTop=c.querySelector('[aria-pressed=true]').offsetTop-c.offsetTop-45);
    pane.scrollIntoView({block:'nearest'});return true;
  }
@@ -218,10 +183,8 @@ function pickerAction(button,act,id,value,day){
    if(type==='person')selected=value;
    render();document.getElementById(type)?.focus({preventScroll:true});return true;
  }
- case 'pickMonth':button.closest('.pickPanel').innerHTML=datePanel(value);return true;
- case 'pickDate':case 'pickTime':case 'doneTime':{
+ case 'pickTime':case 'doneTime':{
   const area=button.closest('.choice'),field=area.querySelector('input'),trigger=area.querySelector('[aria-expanded]');
-  if(act==='pickDate'){field.value=day;trigger.querySelector('span').textContent=dayLabel(day)}
   if(act==='pickTime'){
    const parts=field.value.split(':');parts[+id]=value;field.value=parts.join(':');
    trigger.querySelector('span').textContent=field.value;
