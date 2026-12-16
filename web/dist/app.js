@@ -296,6 +296,23 @@ function fail(err){
  if(error)error.textContent=message;
  else toast(message);
 }
+async function requestSignupCode(form,resend=false){
+ const {email,login,password,details}=form.elements;
+ if(password.value.trim().length<10){password.focus();throw Error('Пароль должен содержать не меньше 10 символов.')}
+ const address=email.value.trim().toLowerCase();
+ // Keep a valid code when the user goes back to correct a login or password.
+ if(!resend&&form.dataset.sentTo===address&&Date.now()-Number(form.dataset.sentAt)<600000){
+  signupStep(true);return;
+ }
+ // Keep the password in the form until verification. Never store it with the guest diary.
+ details.disabled=true;
+ try{
+  await api('request-code',{email:address,login:login.value.trim()});
+  form.dataset.sentTo=address;
+  form.dataset.sentAt=String(Date.now());
+  signupStep(true);
+ }finally{details.disabled=gateMode==='confirm'}
+}
 document.addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;
  const form=e.target,data=Object.fromEntries(new FormData(form));
@@ -303,14 +320,21 @@ document.addEventListener('submit',async e=>{
  busy=true;btn.disabled=true;
  try{
   const error=form.parentElement.querySelector('.error');if(error)error.textContent='';
-  if(form.id==='emailForm'){
-   await api('request-code',{email:data.email.trim()});registrationEmail=data.email.trim();gateForm('confirm');return;
-  }
   if(form.id==='loginForm'){enterClub(await api('login',{login:data.login,password:data.password}));return}
-  if(form.id==='verifyForm'){
-   if(data.password!==data.repeat)throw Error('Пароли не совпадают.');
-   const result=await api('verify',{email:registrationEmail,code:data.code,login:data.login,password:data.password,profile:{name:data.name.trim(),goal:100,avatar:1}});
-   enterClub(result);return;
+  if(form.id==='signupForm'){
+   if(gateMode==='signup'){
+    const label=btn.innerHTML;
+    btn.textContent='Отправляем код…';
+    try{await requestSignupCode(form)}finally{if(gateMode==='signup')btn.innerHTML=label}
+    return;
+   }
+   const {email,login,password,code}=form.elements;
+   btn.textContent='Проверяем код…';
+   try{
+    enterClub(await api('verify',{email:email.value.trim(),login:login.value.trim(),password:password.value,code:data.code}));
+   }catch(error){code.focus();code.select();throw error}
+   finally{btn.textContent='Подтвердить код'}
+   return;
   }
   if(form.id==='passwordForm'){
    if(data.password!==data.repeat)throw Error('Пароли не совпадают.');
@@ -350,6 +374,10 @@ document.addEventListener('submit',async e=>{
 });
 document.addEventListener('input',e=>{
  if(e.target.id==='reps')e.target.value=e.target.value.replace(/[^0-9]/g,'').replace(/^0+/,'').slice(0,4);
+ if(e.target.matches('#signupForm input[name=code]')){
+  e.target.value=e.target.value.replace(/[^0-9]/g,'').slice(0,6);
+  if(e.target.value.length===6&&!busy)e.target.form.requestSubmit();
+ }
 });
 modal.addEventListener('close',()=>{if(!modal.open)$('#inside').replaceChildren()});
 modal.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
@@ -364,6 +392,13 @@ document.addEventListener('click',async e=>{
    case 'accent':paperRoot.dataset.accent=value;try{localStorage.setItem('push.accent',value)}catch{}render();break;
    case 'doodle':paperRoot.dataset.doodles=paperRoot.dataset.doodles==='off'?'on':'off';try{localStorage.setItem('push.doodles',paperRoot.dataset.doodles)}catch{}render();break;
    case 'signup':case 'login':gateForm(act);break;
+   case 'editSignup':signupStep(false);break;
+   case 'resend':{
+    busy=true;button.disabled=true;button.textContent='Отправляем код…';
+    try{await requestSignupCode($('#signupForm'),true);toast('Новый код запрошен.')}
+    catch(error){button.disabled=false;button.textContent='Отправить код ещё раз';throw error}
+    break;
+   }
    case 'eye':{
     const el=button.previousElementSibling,masked=el.type==='password';
     el.type=masked?'text':'password';button.innerHTML=icon(masked?'hide':'eye',20);

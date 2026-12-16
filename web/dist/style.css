@@ -282,6 +282,11 @@ form input::-webkit-inner-spin-button,form input::-webkit-outer-spin-button{appe
 .entryCard p{margin:3px 0 19px;line-height:1.5;overflow-wrap:anywhere}
 .entryCard .error{margin:7px 0 3px}
 .entryCard form{margin-top:11px;gap:13px}
+.entryCard fieldset{display:grid;gap:13px}
+.entryCard fieldset p{font-weight:600;margin:0}
+.entryCard input[name=code]{text-align:center;letter-spacing:.32em;font-size:1.35rem;font-variant-numeric:tabular-nums}
+.codeActions{display:flex;flex-direction:column;align-items:center}
+.codeActions button:disabled{opacity:1;color:var(--muted);text-decoration:none;font-variant-numeric:tabular-nums}
 .alternate{margin:13px 0 0;text-align:center;font-size:.95rem}
 .alternate button{font-weight:900;text-decoration:underline;text-underline-offset:4px}
 .secret{display:block;position:relative}

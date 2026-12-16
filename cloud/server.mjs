@@ -39,6 +39,9 @@ const derive=promisify(scrypt);
 const validatePassword=p=>check(typeof p==='string'&&p.length>=10&&p.length<=128&&p.trim().length>=10,'Пароль должен содержать от 10 до 128 символов.');
 const loginKey=value=>normalize(value).normalize('NFKC');
 const validLogin=value=>/^[а-яёa-z0-9][а-яёa-z0-9._-]{2,23}$/u.test(value);
+function validateLogin(login){
+ check(validLogin(login),'Логин от 3 до 24 символов. Подойдут буквы, цифры, точка, дефис и подчёркивание.');
+}
 const hex=()=>randomBytes(16).toString('hex');
 async function keyFor(password,salt){
  return derive(password,Buffer.from(salt,'hex'),32,{N:32768,r:8,p:3,maxmem:48*1024*1024});
@@ -46,9 +49,10 @@ async function keyFor(password,salt){
 
 export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Minsk',now=Date.now,setup=false,open=false}){
  const invited=new Set(emails.map(normalize).filter(Boolean));
+ const preview=dbPath===':memory:'&&/^http:\/\/127\.0\.0\.1:\d+$/.test(origin);
  if(!setup){
   if(!open&&(!invited.size||invited.size>7||![...invited].every(validEmail)))throw Error('Укажи от одного до семи адресов в CLUB_EMAILS.');
-  if(!origin||new URL(origin).origin!==origin||!origin.startsWith('https://'))throw Error('Нужен PUBLIC_ORIGIN в формате https://имя-домена без завершающего слеша.');
+  if(!origin||new URL(origin).origin!==origin||(!preview&&!origin.startsWith('https://')))throw Error('Нужен PUBLIC_ORIGIN в формате https://имя-домена без завершающего слеша.');
   if(typeof deliver!=='function')throw Error('Не настроена отправка почты.');
  }
  const permitted=email=>open||invited.has(email);
@@ -81,6 +85,7 @@ export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Min
  const query=sql=>db.prepare(sql);
  db.exec('DELETE FROM sessions WHERE member NOT IN (SELECT member FROM credentials)');
  const getCredentials=query('SELECT * FROM credentials WHERE login=?');
+ const credentialsByEmail=query('SELECT c.* FROM members m JOIN credentials c ON c.member=m.id WHERE m.email=?');
  const fakeSalt=hex();
  const attempts=new Map();
  let authBusy=false;
@@ -112,15 +117,16 @@ export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Min
  const changed=()=>{revision=randomUUID()};
  const health=query('SELECT 1 FROM members LIMIT 1');
  const getSession=query('SELECT m.* FROM sessions s JOIN members m ON m.id=s.member WHERE s.digest=? AND s.expires>?');
- function permit(email){
+ function reserveDelivery(email){
   const t=now();
   sends=sends.filter(ts=>ts>t-3600000);
-  if(sends.length>=35)return false;
+  check(sends.length<35,'Слишком много запросов на отправку писем. Попробуй позже.',429);
   for(const [k,v] of requests)if(v.at(-1)<=t-3600000)requests.delete(k);
   for(const [k,v] of codes)if(v.expires<=t)codes.delete(k);
   const times=(requests.get(email)||[]).filter(ts=>ts>t-3600000);
-  if(times.length>=5||t-(times.at(-1)??-Infinity)<60000)return false;
-  sends.push(t);requests.set(email,[...times,t]);return true;
+  check(times.length<5,'Можно получить до пяти кодов за час. Попробуй позже.',429);
+  check(t-(times.at(-1)??-Infinity)>=60000,'Новый код можно запросить через минуту после предыдущего.',429);
+  sends.push(t);requests.set(email,[...times,t]);
  }
  function state(me){
   const today=day();
@@ -162,6 +168,7 @@ export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Min
   const respond=(data,code=200)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};
   const setCookie=(value,ttl)=>res.setHeader('Set-Cookie',cookieName+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+ttl);
   try{
+   if(preview)check(req.socket.remoteAddress==='127.0.0.1'&&'http://'+req.headers.host===origin,'Открой локальный адрес клуба.',403);
    const path=(req.url||'/').split('?')[0];
    if(path==='/healthz'&&req.method==='GET'){
     health.get();
@@ -240,27 +247,37 @@ export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Min
     return respond({...state(member),welcome});
    }
    if(path==='/api/login'){
-    const login=loginKey(input.login);
-    const bad='Проверь логин и пароль.';
-    check(validLogin(login)&&typeof input.password==='string'&&input.password.length<=128,bad,401);
-    throttle(login);
-    const auth=getCredentials.get(login);
+    const raw=normalize(input.login??input.email);
+    const byEmail=raw.includes('@');
+    const identifier=byEmail?raw:loginKey(raw);
+    const bad='Не удалось войти. Проверь оба поля.';
+    check((byEmail?validEmail(identifier):validLogin(identifier))&&typeof input.password==='string'&&input.password.length<=128,bad,401);
+    const auth=(byEmail?credentialsByEmail:getCredentials).get(identifier);
+    // Both ways of signing in must share the same attempt limit.
+    const attemptKey=auth?.login??identifier;
+    throttle(attemptKey);
     const key=await deriveOnce(input.password,auth?.salt||fakeSalt);
     const valid=timingSafeEqual(auth?.verifier||Buffer.alloc(32),key);
     const member=auth&&query('SELECT * FROM members WHERE id=?').get(auth.member);
     check(valid&&member&&permitted(member.email),bad,401);
-    attempts.delete(login);
+    attempts.delete(attemptKey);
     return startSession(member);
    }
    if(path==='/api/request-code'){
     check(validEmail(email),'Введи адрес электронной почты.');
     if(open&&seats()>=7)throw new Problem(409,'В клубе уже семь участников.');
-    if(permitted(email)&&permit(email)){
+    if(input.login!==undefined)validateLogin(loginKey(input.login));
+    if(permitted(email)){
+     reserveDelivery(email);
      const code=String(randomInt(1000000)).padStart(6,'0');
      const entry={code:Buffer.from(code),expires:now()+600000,attempts:5};
+     const previous=codes.get(email);
      codes.set(email,entry);
      try{await deliver(email,code)}catch{
-       if(codes.get(email)===entry)codes.delete(email);
+       if(codes.get(email)===entry){
+        if(previous&&previous.expires>now())codes.set(email,previous);
+        else codes.delete(email);
+       }
        throw new Problem(503,'Почта временно недоступна. Попробуй через минуту.');
      }
     }
@@ -268,14 +285,14 @@ export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Min
    }
    if(path==='/api/verify'){
     const entry=codes.get(email);
-    const message='Код неверный или устарел. Запроси новый код через минуту.';
+    const message='Код неверный или устарел. Проверь последнее письмо или запроси новый код.';
     check(permitted(email)&&entry&&entry.expires>now()&&entry.attempts>0,message,401);
     entry.attempts--;
     check(typeof input.code==='string'&&/^\d{6}$/.test(input.code)&&timingSafeEqual(entry.code,Buffer.from(input.code)),message,401);
     const login=loginKey(input.login);
-    check(validLogin(login),'Логин от 3 до 24 символов. Подойдут буквы, цифры, точка, дефис и подчёркивание.');
+    validateLogin(login);
     validatePassword(input.password);
-    const profile=input.profile;
+    const profile=input.profile===undefined?{name:input.login.trim().slice(0,20),avatar:1,goal:100}:input.profile;
     check(profile&&typeof profile==='object','Заполни профиль.');
     validateProfile(profile);
     const old=query('SELECT * FROM members WHERE email=?').get(email);
@@ -348,19 +365,22 @@ export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Min
  return server;
 }
 
+export function smtpDelivery(env,createTransport=nodemailer.createTransport){
+ for(const k of ['SMTP_HOST','SMTP_USER','SMTP_PASS','SMTP_FROM'])if(!env[k])throw Error('Не задан '+k);
+ const port=Number(env.SMTP_PORT||587);
+ if(![465,587].includes(port))throw Error('Для почты нужен порт 465 или 587.');
+ const transport=createTransport({host:env.SMTP_HOST,port,secure:port===465,requireTLS:true,auth:{user:env.SMTP_USER,pass:env.SMTP_PASS},disableFileAccess:true,disableUrlAccess:true,connectionTimeout:15000});
+ return (to,code)=>transport.sendMail({from:env.SMTP_FROM,to,subject:'Подтверждение почты в push-ups',text:`Твой код для регистрации в push-ups\n\n${code}\n\nОн действует 10 минут. Никому его не сообщай.\nЕсли ты не регистрировался, просто пропусти это письмо.`});
+}
+
 export function configuredClub(env){
  const settings={dbPath:resolve(env.DB_PATH||'data/club.sqlite'),timezone:env.CLUB_TZ||'Europe/Minsk'};
  if(env.CLUB_MODE==='setup')return createClub({...settings,setup:true});
  if(env.CLUB_MODE && env.CLUB_MODE!=='club')throw Error('Неизвестный режим CLUB_MODE.');
  const open=env.CLUB_REGISTRATION==='open';
- for(const k of ['SMTP_HOST','SMTP_USER','SMTP_PASS','SMTP_FROM','PUBLIC_ORIGIN',...(open?[]:['CLUB_EMAILS'])])if(!env[k])throw Error('Не задан '+k);
- const port=Number(env.SMTP_PORT||587);
- if(![465,587].includes(port))throw Error('Для почты нужен порт 465 или 587.');
- const transport=nodemailer.createTransport({host:env.SMTP_HOST,port,secure:port===465,requireTLS:true,auth:{user:env.SMTP_USER,pass:env.SMTP_PASS},disableFileAccess:true,disableUrlAccess:true,connectionTimeout:15000});
- return createClub({
-  ...settings,origin:env.PUBLIC_ORIGIN,open,emails:(env.CLUB_EMAILS||'').split(','),
-  deliver:(to,code)=>transport.sendMail({from:env.SMTP_FROM,to,subject:'Код входа в push-ups',text:`Твой код для push-ups - ${code}.\nОн действует 10 минут. Никому его не сообщай.\nЕсли ты не запрашивал вход, просто проигнорируй это письмо.`})
- });
+ const deliver=smtpDelivery(env);
+ for(const k of ['PUBLIC_ORIGIN',...(open?[]:['CLUB_EMAILS'])])if(!env[k])throw Error('Не задан '+k);
+ return createClub({...settings,origin:env.PUBLIC_ORIGIN,open,emails:(env.CLUB_EMAILS||'').split(','),deliver});
 }
 
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){

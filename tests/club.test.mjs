@@ -2,17 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {randomUUID} from 'node:crypto';
-import {createClub} from '../cloud/server.mjs';
+import {createClub,smtpDelivery} from '../cloud/server.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
-async function fixture(t){
+async function fixture(t,send){
  const origin='https://club.example.org',inbox=new Map();
  const folder=mkdtempSync(join(tmpdir(),'push-test-')),dbPath=join(folder,'test.sqlite');
  let time=Date.parse('2026-12-15T12:00:00Z');
- const server=createClub({origin,dbPath,now:()=>time,open:true,deliver:async(email,code)=>inbox.set(email,code)});
+ const server=createClub({origin,dbPath,now:()=>time,open:true,deliver:async(email,code)=>{
+  if(send)await send(email,code);
+  inbox.set(email,code);
+ }});
  server.listen(0,'127.0.0.1');await once(server,'listening');
  t.after(async()=>{server.close();await once(server,'close');rmSync(folder,{recursive:true,force:true})});
  async function api(route,body,auth){
@@ -20,15 +23,107 @@ async function fixture(t){
   if(route.startsWith('island/')){if(auth)headers.Authorization='Bearer '+auth}
   else {headers.Origin=origin;if(auth)headers.Cookie=auth}
   const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/'+route,{headers,method:body?'POST':'GET',body:body?JSON.stringify(body):undefined});
-  return {status:response.status,data:await response.json(),cookie:response.headers.get('set-cookie')?.split(';')[0]};
+  const setCookie=response.headers.get('set-cookie');
+  return {status:response.status,data:await response.json(),cookie:setCookie?.split(';')[0],setCookie};
  }
  async function start(n){
   const email='person'+n+'@example.com';
   await api('request-code',{email});
   return {login:'user'+n,email,code:inbox.get(email),password:randomUUID(),profile:{name:'Друг '+n,goal:100,avatar:2}};
  }
- return {api,start,dbPath,advance:n=>time+=n};
+ return {api,start,dbPath,inbox,advance:n=>time+=n};
 }
+test('Письмо с кодом регистрации сохраняет ведущие нули и не содержит пароля',async()=>{
+ let message;
+ const env={SMTP_HOST:'smtp.example.org',SMTP_PORT:'465',SMTP_USER:'mail',SMTP_PASS:'private-test-value',SMTP_FROM:'club@example.org'};
+ const deliver=smtpDelivery(env,options=>{
+  assert.equal(options.secure,true);
+  assert.equal(options.requireTLS,true);
+  return {sendMail:async data=>{message=data}};
+ });
+ await deliver('friend@example.org','001234');
+ assert.equal(message.to,'friend@example.org');
+ assert.match(message.text,/\n001234\n/);
+ assert.match(message.text,/10 минут/);
+ assert.doesNotMatch(JSON.stringify(message),/private-test-value|[\u2013\u2014]/);
+});
+test('Регистрация в два шага, два способа входа и защищённый сеанс на 30 дней',async t=>{
+ const {api,inbox,advance}=await fixture(t);
+ const email='friend.with.a.long.address@example.com',login='Друг_42',password=randomUUID();
+ assert.equal((await api('request-code',{email,login:'х'})).status,400);
+ assert.equal(inbox.size,0);
+ assert.equal((await api('request-code',{email,login})).status,200);
+ const code=inbox.get(email);
+ assert.match(code,/^\d{6}$/);
+ assert.equal((await api('request-code',{email,login})).status,429);
+ assert.equal((await api('state')).data.me,null);
+ const fields={email,login,password};
+ assert.equal((await api('verify',{...fields,code:'bad'})).status,401);
+ const saved=await api('verify',{...fields,code});
+ assert.equal(saved.status,200);
+ assert.equal(saved.data.people[0].name,login);
+ assert.equal(saved.data.people[0].email,undefined);
+ assert.match(saved.setCookie,/^__Host-pushups=.+; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000$/);
+ assert.equal((await api('verify',{...fields,code})).status,401);
+ // Login availability is only disclosed after the caller has confirmed their email.
+ assert.equal((await api('request-code',{email:'second@example.com',login})).status,200);
+ const member=saved.data.me;
+ assert.equal((await api('state',null,saved.cookie)).data.me,member);
+ await api('logout',{},saved.cookie);
+ assert.equal((await api('state',null,saved.cookie)).data.me,null);
+ const byEmail=await api('login',{login:' '+email.toUpperCase()+' ',password});
+ assert.equal(byEmail.data.me,member);
+ assert.equal((await api('login',{login:login.toUpperCase(),password})).data.me,member);
+ assert.equal((await api('login',{email,password})).data.me,member);
+ advance(29*86400000);
+ assert.equal((await api('state',null,byEmail.cookie)).data.me,member);
+ advance(86400000);
+ assert.equal((await api('state',null,byEmail.cookie)).data.me,null);
+});
+test('Почта и логин делят лимит попыток. Неверный пароль не выдаёт существование почты',async t=>{
+ const {api,start,advance}=await fixture(t);
+ const a=await start(1);
+ await api('verify',a);
+ const wrong=async login=>api('login',{login,password:'incorrect-password'});
+ const unknown=await wrong('no-such-user@example.com');
+ assert.equal(unknown.status,401);
+ for(let i=0;i<8;i++){
+  const result=await wrong(i%2?a.email:a.login);
+  assert.equal(result.status,401);
+  assert.deepEqual(result.data,unknown.data);
+  assert.equal(result.cookie,undefined);
+ }
+ assert.equal((await api('login',{login:a.email,password:a.password})).status,429);
+ advance(900001);
+ assert.equal((await api('login',{login:a.email,password:a.password})).status,200);
+});
+test('Повторная отправка через минуту, прежний код остаётся рабочим при сбое почты',async t=>{
+ let canSend=true;
+ const {api,inbox,advance}=await fixture(t,async()=>{if(!canSend)throw Error('SMTP unavailable')});
+ const email='invite@example.com',login='panda',password=randomUUID();
+ const send=()=>api('request-code',{email,login});
+ const checkCode=code=>api('verify',{email,login,password,code});
+ assert.equal((await send()).status,200);
+ const first=inbox.get(email);
+ advance(59999);
+ assert.equal((await send()).status,429);
+ advance(1);
+ assert.equal((await send()).status,200);
+ const next=inbox.get(email);
+ if(first!==next)assert.equal((await checkCode(first)).status,401);
+ advance(60000);canSend=false;
+ assert.equal((await send()).status,503);
+ assert.equal((await checkCode(next)).status,200);
+});
+test('Пять ошибок аннулируют код. Локальный HTTP доступен только для временной базы',async t=>{
+ const {api,start}=await fixture(t);
+ const entry=await start(1);
+ for(let i=0;i<5;i++)assert.equal((await api('verify',{...entry,code:'bad'})).status,401);
+ assert.equal((await api('verify',entry)).status,401);
+ for(const [dbPath,origin] of [[':memory:','http://example.org'],['club.sqlite','http://127.0.0.1:3388']]){
+  assert.throws(()=>createClub({open:true,dbPath,origin,deliver:async()=>{}}),/PUBLIC_ORIGIN/);
+ }
+});
 test('Почта подтверждается один раз, логин и пароль обязательны, в SQLite только соль и хеш',async t=>{
  const {api,start,dbPath}=await fixture(t);
  const a=await start(1);
@@ -60,6 +155,7 @@ test('Семь мест, даже если восьмой код получен 
  assert.equal((await api('verify',accounts[7])).status,409);
  assert.equal((await api('state')).data.full,true);
  assert.equal((await api('request-code',{email:'another@example.com'})).status,409);
+ assert.equal((await api('login',{login:accounts[0].email,password:accounts[0].password})).status,200);
 });
 test('Синхронизация учитывает телефон, повторы, коррекцию, смену цели и отзыв подключения',async t=>{
  const {api,start,advance}=await fixture(t);

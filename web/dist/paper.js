@@ -57,27 +57,63 @@ function passField(label,name='password',current=false){
  return `<label>${label}<span class="secret"><input type="password" name="${name}" autocomplete="${current?'current-password':'new-password'}" placeholder="${current?'Твой пароль':'Не меньше 10 символов'}" minlength="10" maxlength="128" required><button type="button" class="iconBtn" aria-label="Показать пароль" data-do="eye">${icon('eye',20)}</button></span></label>`;
 }
 const gate=document.querySelector('#gate');
-let gateMode='',registrationEmail='',limitReached=false;
+let gateMode='',limitReached=false,resendTimer;
 function gateForm(step){
+ clearTimeout(resendTimer);
+ const previous=gate.querySelector('input[name=email], #loginForm input[name=login]')?.value.trim()||'';
+ const email=previous.includes('@')?previous:'';
+ const moving=gate.contains(document.activeElement);
  gateMode=step;
- const locked=step==='setup',enter=step==='login',confirm=step==='confirm';
- const nick=`<label>Логин<input name="login" autocomplete="username" minlength="3" maxlength="24" autocapitalize="none" spellcheck="false" placeholder="Твой логин" required></label>`;
- const title=locked?'Клуб на разминке':enter?'С возвращением!':confirm?'Почти готово!':'Давай знакомиться!';
+ const locked=step==='setup',enter=step==='login';
+ const title=locked?'Клуб на разминке':enter?'Вход в клуб':'Регистрация';
  let form;
  if(locked)form='<p>Готовим почту для подтверждения регистрации. Загляни чуть позже.</p>';
- else if(enter)form=`<form id="loginForm">${nick}${passField('Пароль','password',true)}<button class="primary wide">Войти</button></form>${limitReached?'<p class="hint">Все семь мест уже заняты.</p>':'<div class="alternate">Впервые здесь? <button data-do="signup">Регистрация</button></div>'}`;
- else if(confirm)form=`<p>Код для <b>${escapeText(registrationEmail)}</b> действует 10 минут.</p>
- <form id="verifyForm"><label>Код из письма<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required></label>
- ${nick}${passField('Придумай пароль')}${passField('Повтори пароль','repeat')}
- <label>Имя для друзей<input name="name" autocomplete="nickname" maxlength="20" required placeholder="Как тебя называть?"></label>
- <button class="primary wide">Создать аккаунт</button></form><div class="alternate"><button data-do="signup">Вернуться к почте</button></div>`;
- else form=`<p>Заведи дневник отжиманий и соревнуйся с друзьями.</p>
- <form id="emailForm"><label>Электронная почта<input type="email" name="email" maxlength="254" autocomplete="email" placeholder="name@example.com" value="${escapeText(registrationEmail)}" required></label>
+ else if(enter)form=`<form id="loginForm">
+ <label>Почта или логин<input name="login" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="name@example.com" value="${escapeText(email)}" required></label>
+ ${passField('Пароль','password',true)}<button class="primary wide">Войти</button></form>
+ ${limitReached?'<p class="hint">Все семь мест уже заняты.</p>':'<div class="alternate">Впервые здесь? <button data-do="signup">Создать аккаунт</button></div>'}`;
+ else form=`<form id="signupForm">
+ <fieldset name="details" aria-label="Данные аккаунта">
+ <label>Почта<input type="email" name="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="name@example.com" value="${escapeText(email)}" required></label>
+ <label>Логин<input name="login" autocomplete="username" minlength="3" maxlength="24" autocapitalize="none" spellcheck="false" placeholder="От 3 до 24 символов" required></label>
+ ${passField('Пароль')}
+ </fieldset>
+ <fieldset name="confirmation" aria-label="Подтверждение почты" hidden disabled>
+ <p>Код для <b id="codeEmail"></b> действует 10 минут.</p>
+ <label>Код из письма<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required></label>
+ </fieldset>
  <button class="primary wide">${icon('mail')}Получить код</button></form>
- <div class="alternate">Уже есть аккаунт? <button data-do="login">Войти</button></div>`;
- gate.innerHTML=`<section class="paper entryCard" role="dialog" aria-labelledby="gateTitle"><span class="tape"></span><img class="sticker" src="assets/mark.svg" width="74" height="74" alt=""><h1 id="gateTitle">${title}</h1>${form}<p class="error" role="alert"></p></section>`;
+ <div class="alternate" id="signupLogin">Уже есть аккаунт? <button data-do="login">Войти</button></div>
+ <div class="alternate codeActions" hidden><button data-do="resend">Отправить код ещё раз</button><button data-do="editSignup">Изменить данные</button></div>`;
+ gate.innerHTML=`<section class="paper entryCard" role="dialog" aria-labelledby="gateTitle"><span class="tape"></span><img class="sticker" src="assets/mark.svg" width="74" height="74" alt=""><h1 id="gateTitle">${title}</h1>${form}</section>`;
+ (gate.querySelector('form')||gate.firstElementChild).insertAdjacentHTML('beforeend','<p class="error" role="alert"></p>');
  gate.scrollTop=0;
- if(confirm)gate.querySelector('input')?.focus({preventScroll:true});
+ if(moving)gate.querySelector('input')?.focus({preventScroll:true});
+}
+function signupStep(confirm){
+ clearTimeout(resendTimer);
+ const form=gate.querySelector('#signupForm'),fields=form.elements;
+ gateMode=confirm?'confirm':'signup';
+ fields.details.hidden=fields.details.disabled=confirm;
+ fields.confirmation.hidden=fields.confirmation.disabled=!confirm;
+ gate.querySelector('#gateTitle').textContent=confirm?'Проверь почту':'Регистрация';
+ gate.querySelector('#codeEmail').textContent=fields.email.value.trim();
+ gate.querySelector('#signupLogin').hidden=confirm;
+ gate.querySelector('.codeActions').hidden=!confirm;
+ gate.querySelector('.error').textContent='';
+ form.querySelector('.primary').innerHTML=confirm?'Подтвердить код':icon('mail')+'Получить код';
+ fields.code.value='';
+ gate.scrollTop=0;
+ (confirm?fields.code:fields.email).focus({preventScroll:true});
+ if(!confirm)return;
+ const resend=gate.querySelector('[data-do=resend]'),until=Number(form.dataset.sentAt)+60000;
+ function tick(){
+  const left=Math.ceil((until-Date.now())/1000);
+  resend.disabled=left>0;
+  resend.textContent=left>0?'Новый код через '+left+' с':'Отправить код ещё раз';
+  if(left>0)resendTimer=setTimeout(tick,1000);
+ }
+ tick();
 }
 function behindGate(){
  document.body.classList.add('locked');
@@ -89,12 +125,13 @@ function behindGate(){
    people=example.people.map(p=>({...p,m:metrics(p,today)}));me=view=people[0];
    main.innerHTML=dashboard(false);
    me=view=null;people=[];
-   gateForm(setupMode?'setup':limitReached?'login':'signup');
+   gateForm(setupMode?'setup':'login');
  }
 }
 function unlock(){
  document.body.classList.remove('locked');
- main.inert=false;gate.hidden=true;gate.innerHTML='';gateMode='';registrationEmail='';
+ clearTimeout(resendTimer);
+ main.inert=false;gate.hidden=true;gate.innerHTML='';gateMode='';
 }
 function settings(){
  const paired=isIsland&&me.id==='island'&&journal?.link?.linked;
