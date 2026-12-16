@@ -166,8 +166,8 @@ body{background-size:27px 27px;background-position:left 4px;isolation:isolate;po
 header{position:relative;z-index:4}
 .top{height:84px}
 .brand{font-size:2.86rem;letter-spacing:-.05em}
-nav a:after,.alternate button:after,.textAction:after{content:"";position:absolute;bottom:2px;left:0;right:0;height:4px;border-radius:2px;background:var(--hot);opacity:0;transition:opacity .14s var(--ease);pointer-events:none}
-nav a[aria-current]:after,nav a:focus-visible:after,.alternate button:focus-visible:after,.textAction:focus-visible:after{opacity:1}
+nav a:after,.alternate button:after,.textAction:after{content:"";height:7px;position:absolute;bottom:1px;left:-3px;right:-3px;background:var(--hot);clip-path:polygon(0 40%,24% 18%,92% 3%,100% 32%,71% 64%,89% 93%,31% 69%,5% 94%);transform-origin:left;transform:scaleX(0);pointer-events:none;transition:transform .2s var(--ease)}
+nav a[aria-current]:after,nav a:focus-visible:after,.alternate button:focus-visible:after,.textAction:focus-visible:after{transform:scaleX(1)}
 #theme{width:44px;height:44px;aspect-ratio:1;border:2px solid var(--pencil);background:var(--paper);display:grid;place-items:center;padding:0}
 #theme svg{width:22px;height:22px}
 main{padding-top:48px}
@@ -175,6 +175,8 @@ main{padding-top:48px}
 .dashboard{grid-template-areas:"hero records" "chart board" "history board";grid-template-rows:auto auto 1fr}
 .friendsGrid{grid-template-areas:"board activity";grid-template-columns:minmax(365px,1fr) minmax(0,1.52fr)}
 .paper{position:relative}
+.hero:after,.history:before{content:"";pointer-events:none;position:absolute;background:repeating-linear-gradient(45deg,#fff3 0 4px,transparent 4px 9px),#f6d46ba8;width:104px;height:29px;left:40%;top:-15px;transform:rotate(-4deg);clip-path:polygon(0 0,100% 2%,98% 20%,100% 37%,98% 52%,100% 72%,98% 86%,100% 98%,0 100%,2% 83%,0 76%,2% 57%,0% 40%,2% 25%)}
+.history:before{left:75%;transform:rotate(7deg);width:70px;height:23px;top:-11px;background-color:#82b8e378}
 .paper:has(.options:not([hidden])){z-index:3}
 .primary,.minor,.quick button,.stepper button,.toggleRow button,.choice>button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:2px solid var(--pencil);border-radius:10px;font-weight:840;background:var(--paper);padding:0 17px}
 .primary{min-height:54px;background:var(--hot);border-color:#282637;box-shadow:0 3px var(--shade);color:#252331;font-weight:920;font-size:1.07rem}
@@ -276,18 +278,32 @@ form .secret input:not([type=radio]){padding-right:46px}
 .s2,.s3{bottom:42px}
 @media(max-width:1300px){body:not(.locked) #doodles{display:none}}
 @media(max-width:680px){#doodles{display:none}}
+/* Only the inner face moves. The button keeps the same hit area at every edge. */
+button.lift:is(.primary,.minor){padding:0;border:0;background:transparent;box-shadow:none}
+.lift>span{display:flex;flex:1;align-self:stretch;align-items:center;justify-content:center;gap:8px;pointer-events:none;padding:0 17px;border-radius:inherit;border:2px solid var(--pencil);background:var(--paper)}
+.primary.lift>span{background:var(--hot);border-color:#282637;box-shadow:0 3px var(--shade)}
+[data-theme=dark] .primary.lift>span{border-color:var(--hot)}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .lift>span,.rec .pic,.heading .pic,.player .avatar,.brand img{transition:transform .18s var(--ease);pointer-events:none}
+ .lift:enabled:hover>span{transform:translateY(-2px)}
+ .rec:hover .pic,.heading:hover .pic{transform:translateY(-2px) rotate(6deg)}
+ .player:hover .avatar,.brand:hover img{transform:rotate(-6deg)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .lift:enabled:active>span{transform:translateY(1px);transition-duration:.08s}
+}
 @media(hover:hover) and (pointer:fine){
- nav a:hover:after,.alternate button:enabled:hover:after,.textAction:hover:after{opacity:1}
- :is(.options button,.clockList button,.minor,.iconBtn,.profileRow,.player,.quick button,.stepper button,.edit,.picker>button,.choice>button,.toggleRow button):not(:disabled,[aria-pressed=true]):hover{background-color:var(--hover)}
+ nav a:hover:after,.alternate button:enabled:hover:after,.textAction:hover:after{transform:scaleX(1)}
+ :is(.options button,.clockList button,.minor:not(.lift),.iconBtn,.profileRow,.player,.quick button,.stepper button,.edit,.picker>button,.choice>button,.toggleRow button):not(:disabled,[aria-pressed=true]):hover{background-color:var(--hover)}
  .player.self:hover,.calDay:not(:disabled):hover,.dots button:hover{box-shadow:inset 0 0 0 2px var(--pencil)}
  .swatches button:hover,.avatars label:hover svg{outline:2px solid var(--pencil);outline-offset:2px}
  #theme:hover{box-shadow:none;background:var(--me)}
- .primary:hover{box-shadow:0 4px var(--shade)}
+ .primary:not(.lift):hover{box-shadow:0 4px var(--shade)}
  .column:hover::before{content:"";position:absolute;inset:0 2px 2px;border-radius:6px 6px 0 0;background:var(--hover);pointer-events:none}
  .dense .column:hover .bar span{display:block;background:var(--paper);padding:2px;z-index:3}
 }
-.primary:not(:disabled):active{box-shadow:0 1px var(--shade)}
-button:not(.primary,:disabled,[aria-pressed=true],.column):active{background-color:var(--me);color:var(--ink)}
+.primary:not(.lift,:disabled):active{box-shadow:0 1px var(--shade)}
+button:not(.primary,.lift,:disabled,[aria-pressed=true],.column):active{background-color:var(--me);color:var(--ink)}
 @media(prefers-reduced-motion:no-preference){
  .options,.pickPanel,.entryCard,dialog[open]{animation:dim .15s var(--ease)}
  dialog[open]::backdrop{animation:dim .14s linear}
@@ -326,6 +342,7 @@ button:not(.primary,:disabled,[aria-pressed=true],.column):active{background-col
  main{padding-top:31px}.dashboard,.calendarGrid,.friendsGrid,.settings{gap:23px}
  .paper:not(.entryCard){padding:19px 18px}.hero.paper{min-height:0;padding:24px 21px 22px;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr)}
  .score h1{display:block;font-size:1.75rem}.score h1 span{display:block;margin-top:3px}
+ .history:before{left:68%;width:58px;height:18px;top:-10px}.hero:after{width:80px;height:22px;top:-12px}
  .hero .primary{grid-column:1/-1;justify-self:stretch;min-height:50px;margin-top:18px}
  .ring{grid-row:1;width:min(100%,178px)}.ring strong{font-size:clamp(2rem,8vw,3rem)}
  .big{font-size:clamp(3.55rem,14vw,5rem);gap:4px;margin:9px 0 3px}

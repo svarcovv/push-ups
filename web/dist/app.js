@@ -114,7 +114,7 @@ function dashboard(preview){
    <p class="caption">${label}</p>
   </div>
   ${goalRing(done,goal)}
-  ${preview?'<button class="primary" data-do="mine">К моим подходам</button>':`<button class="primary" data-do="add">${icon('plus',22)}Добавить подход</button>`}
+  ${preview?'<button class="primary lift" data-do="mine"><span>К моим подходам</span></button>':`<button class="primary lift" data-do="add"><span>${icon('plus',22)}Добавить подход</span></button>`}
  </section>${records()}${chart()}${board(false)}${history(view,today,true)}</div>`;
 }
 let lastPage='';
@@ -155,7 +155,7 @@ function board(full){
  const head=`<div class="heading"><${full?'h1':'h2'}>${pic('crown',34)}Рейтинг${full?' друзей':''}</${full?'h1':'h2'}>${selector('ranking',ranking,[[1,'Сегодня'],[7,'7 дней'],[30,'30 дней']],'Период рейтинга')}</div>`;
  const items=rows.map(({p,score,place})=>`<button class="player ${p.id===me.id?'self':''}" data-do="player" data-id="${p.id}"><span class="place p${place||0}">${place||'-'}</span>${avatar(p.avatar,40)}<span class="name">${escapeText(p.name)}${p.id===me.id?'<small>ты</small>':''}</span><b>${number(score)}</b></button>`).join('');
  return `<section class="paper board">${head}<div class="players">${items}</div>${people.length===1?'<p class="hint">Пока ты здесь один. Позови напарника или посмотри пример с друзьями.</p>':''}${full?'<p class="hint">Побеждает тот, у кого больше отжиманий. Ничья прерывает серию побед. Сегодняшний день засчитаем завтра.</p>':''}
- <button class="minor" data-do="invite">${icon('userPlus',20)}${isClub?'Пригласить друга':mode==='demo'?(isIsland?'Мой дневник':'Создать свой профиль'):isIsland&&people.length===1?'Пример с друзьями':'Добавить друга'}</button></section>`;
+ <button class="minor lift" data-do="invite"><span>${icon('userPlus',20)}${isClub?'Пригласить друга':mode==='demo'?(isIsland?'Мой дневник':'Создать свой профиль'):isIsland&&people.length===1?'Пример с друзьями':'Добавить друга'}</span></button></section>`;
 }
 function chart(){
  const days=period(today,range);
