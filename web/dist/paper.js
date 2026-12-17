@@ -48,7 +48,7 @@ function gateForm(step){
  else if(enter)form=`<form id="loginForm">
  <label>Почта или логин<input name="login" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="name@example.com" value="${escapeText(email)}" required></label>
  ${passField('Пароль','password',true)}<button class="primary wide">Войти</button></form>
- ${limitReached?'<p class="hint">Все семь мест уже заняты.</p>':'<div class="alternate">'+(inviteOnly?'Есть приглашение?':'Впервые здесь?')+' <button data-do="signup">Создать аккаунт</button></div>'}`;
+ ${limitReached?'<p class="hint">Все места в клубе заняты.</p>':'<div class="alternate">'+(inviteOnly?'Есть приглашение?':'Впервые здесь?')+' <button data-do="signup">Создать аккаунт</button></div>'}`;
  else form=`<form id="signupForm">
  <fieldset name="details" aria-label="Данные аккаунта">
  ${inviteOnly?'<p class="hint">Код придёт только на почту, которую добавили в список приглашённых.</p>':''}

@@ -94,9 +94,13 @@ class Registration(unittest.TestCase):
         self.smtp.assert_not_called()
         self.run.assert_not_called()
 
+    def test_allow_all_eight_members(self):
+        addresses = ",".join(f"{i}@example.org" for i in range(8))
+        self.assertEqual(publish.invitations(addresses)["CLUB_EMAILS"], addresses)
+
     def test_reject_invalid_addresses(self):
         for raw in ["", "a@invalid", "a@example.org\nCLUB_REGISTRATION=open",
-                    ",".join(f"{i}@example.org" for i in range(8))]:
+                    ",".join(f"{i}@example.org" for i in range(9))]:
             with self.assertRaises(ValueError):
                 publish.invitations(raw)
         with self.assertRaises(ValueError):

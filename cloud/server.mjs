@@ -14,6 +14,8 @@ const download=resolve(directory,'push-ups-Setup.exe');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const cookieName='__Host-pushups';
 const lifetime=30*24*3600;
+const clubCapacity=8;
+const fullMessage=`В клубе уже ${clubCapacity} участников.`;
 const normalize=v=>typeof v==='string'?v.toLowerCase().trim():'';
 const validEmail=s=>s.length<=254&&/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(s);
 const allowedType={js:'text/javascript',html:'text/html',css:'text/css',svg:'image/svg+xml',woff2:'font/woff2',webp:'image/webp',txt:'text/plain'};
@@ -51,7 +53,7 @@ export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Min
  const invited=new Set(emails.map(normalize).filter(Boolean));
  const preview=dbPath===':memory:'&&/^http:\/\/127\.0\.0\.1:\d+$/.test(origin);
  if(!setup){
-  if(!open&&(!invited.size||invited.size>7||![...invited].every(validEmail)))throw Error('Укажи от одного до семи адресов в CLUB_EMAILS.');
+  if(!open&&(!invited.size||invited.size>clubCapacity||![...invited].every(validEmail)))throw Error(`Укажи от 1 до ${clubCapacity} адресов в CLUB_EMAILS.`);
   if(!origin||new URL(origin).origin!==origin||(!preview&&!origin.startsWith('https://')))throw Error('Нужен PUBLIC_ORIGIN в формате https://имя-домена без завершающего слеша.');
   if(typeof deliver!=='function')throw Error('Не настроена отправка почты.');
  }
@@ -104,7 +106,8 @@ export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Min
    }
  }
  const codes=new Map(), links=new Map();
- const seats=()=>query('SELECT COUNT(*) AS n FROM members').get().n;
+ const countMembers=query('SELECT COUNT(*) AS n FROM members');
+ const full=()=>countMembers.get().n>=clubCapacity;
  let sends=[];
  function validateProfile({name,avatar,goal}){
     check(typeof name==='string'&&name.trim().length>=1&&name.trim().length<=20&&!/[\u0000-\u001f]/.test(name),'Введи имя от 1 до 20 символов.');
@@ -130,13 +133,13 @@ export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Min
  }
  function state(me){
   const today=day();
-  if(!me)return {me:null,today,open,full:open&&seats()>=7};
+  if(!me)return {me:null,today,open,full:open&&full()};
   const people=query('SELECT * FROM members ORDER BY rowid').all().filter(p=>permitted(p.email)).map(p=>{
    const sets=query('SELECT id,day,time,reps,device IS NOT NULL AS island FROM workouts WHERE member=? ORDER BY day,time').all(p.id);
    return {id:p.id,name:p.name,avatar:p.avatar,goal:p.goal,joined:p.joined,sets};
   });
   const devices=query('SELECT substr(device,1,8) AS tag,paired FROM islands WHERE member=? ORDER BY paired').all(me.id);
-  return {me:me.id,login:query('SELECT login FROM credentials WHERE member=?').get(me.id)?.login,people,today,devices,open,full:open&&seats()>=7,download:existsSync(download)};
+  return {me:me.id,login:query('SELECT login FROM credentials WHERE member=?').get(me.id)?.login,people,today,devices,open,full:open&&full(),download:existsSync(download)};
  }
  function readMember(req){
    const digest=hash((req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1)||'');
@@ -265,7 +268,7 @@ export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Min
    }
    if(path==='/api/request-code'){
     check(validEmail(email),'Введи адрес электронной почты.');
-    if(open&&seats()>=7)throw new Problem(409,'В клубе уже семь участников.');
+    if(open&&full())throw new Problem(409,fullMessage);
     if(input.login!==undefined)validateLogin(loginKey(input.login));
     if(permitted(email)){
      reserveDelivery(email);
@@ -301,12 +304,13 @@ export function createClub({dbPath,origin,emails=[],deliver,timezone='Europe/Min
     const salt=hex();
     const verifier=await deriveOnce(input.password,salt);
     check(codes.get(email)===entry&&entry.expires>now(),message,401);
-    check(!open||old||seats()<7,'В клубе уже семь участников.',409);
     check(!getCredentials.get(login),'Этот логин занят.',409);
     codes.delete(email);
     const id=old?.id||randomUUID();
     db.exec('BEGIN IMMEDIATE');
     try{
+     // Codes never reserve seats. Check again under the write lock after hashing.
+     check(old||!full(),fullMessage,409);
      if(!old)query('INSERT INTO members VALUES(?,?,?,?,?,?)').run(id,email,profile.name.trim(),profile.avatar,profile.goal,day());
      query('INSERT INTO credentials VALUES(?,?,?,?)').run(id,login,salt,verifier);
      db.exec('COMMIT');

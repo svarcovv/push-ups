@@ -69,12 +69,12 @@ test('Если нет изменений, история не передаётс
  const out=await api('state',null,first,midnight.tag);
  assert.equal(out.code,200);assert.equal(out.data.me,null);
 });
-test('База на диске сохраняет профиль и тренировку при перезапуске',async t=>{
+test('Открытие регистрации сохраняет сеанс, профиль и тренировку после перезапуска',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'push-ups-'));
  const db=join(dir,'club.sqlite');
  try{
   let code;
-  const start=()=>run(createClub({dbPath:db,origin,emails:[account],now:()=>Date.parse('2026-12-15T11:00:00Z'),deliver:async(_,v)=>{code=v}}));
+  const start=(open=false)=>run(createClub({dbPath:db,origin,open,emails:[account],now:()=>Date.parse('2026-12-15T11:00:00Z'),deliver:async(_,v)=>{code=v}}));
   let app=await start();
   try{
    await app.api('request-code',{email:account});
@@ -82,10 +82,27 @@ test('База на диске сохраняет профиль и тренир
    await app.api('profile',{name:'Игрок',avatar:4,goal:30},cookie);
    await app.api('add',{reps:9,day:'2026-12-15',time:'10:00'},cookie);
    const before=await app.api('state',null,cookie);
-   await app.stop();app=await start();
+   assert.equal(before.data.open,false);
+   await app.stop();app=await start(true);
    const fresh=await app.api('state',null,cookie,before.tag);
+   assert.equal(fresh.data.open,true);
+   assert.equal(fresh.data.me,before.data.me);
    assert.equal(fresh.data.people[0].name,'Игрок');
    assert.equal(fresh.data.people[0].sets[0].reps,9);
+   for(let i=1;i<=7;i++){
+    const email='friend'+i+'@other.example';
+    code=null;
+    assert.equal((await app.api('request-code',{email})).code,200);
+    assert.ok(code);
+    const joined=await app.api('verify',{email,code,login:'friend'+i,password:crypto.randomUUID()});
+    assert.equal(joined.code,200);
+    assert.equal(joined.data.full,i===7);
+   }
+   await app.stop();app=await start(true);
+   const full=(await app.api('state',null,cookie)).data;
+   assert.equal(full.people.length,8);
+   assert.equal(full.people[0].sets[0].reps,9);
+   assert.equal((await app.api('request-code',{email:'ninth@example.com'})).code,409);
   }finally{await app.stop()}
  }finally{rmSync(dir,{recursive:true,force:true})}
 });

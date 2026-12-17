@@ -148,14 +148,25 @@ test('Почта подтверждается один раз, логин и п�
  assert.equal(other.data.people[0].login,undefined);
  assert.equal(other.data.people[0].email,undefined);
 });
-test('Семь мест, даже если восьмой код получен до заполнения клуба',async t=>{
+test('Восемь мест, даже если девятый код получен до заполнения клуба',async t=>{
  const {api,start}=await fixture(t);
- const accounts=await Promise.all(Array.from({length:8},(_,n)=>start(n)));
+ const accounts=await Promise.all(Array.from({length:9},(_,n)=>start(n)));
  for(const a of accounts.slice(0,7))assert.equal((await api('verify',a)).status,200);
- assert.equal((await api('verify',accounts[7])).status,409);
- assert.equal((await api('state')).data.full,true);
+ assert.equal((await api('state')).data.full,false);
+ const last=await Promise.all(accounts.slice(7).map(a=>api('verify',a)));
+ assert.equal(last.filter(r=>r.status===200).length,1);
+ const loser=last.findIndex(r=>r.status!==200);
+ assert.ok([409,429].includes(last[loser].status));
+ assert.equal((await api('verify',accounts[7+loser])).status,409);
+ const guest=(await api('state')).data;
+ assert.equal(guest.full,true);
+ assert.equal(guest.people,undefined);
  assert.equal((await api('request-code',{email:'another@example.com'})).status,409);
- assert.equal((await api('login',{login:accounts[0].email,password:accounts[0].password})).status,200);
+ const login=await api('login',{login:accounts[0].email,password:accounts[0].password});
+ assert.equal(login.status,200);
+ assert.equal(login.data.people.length,8);
+ assert.equal(login.data.full,true);
+ assert.equal((await api('login',{login:accounts[0].login,password:accounts[0].password})).status,200);
 });
 test('Синхронизация учитывает телефон, повторы, коррекцию, смену цели и отзыв подключения',async t=>{
  const {api,start,advance}=await fixture(t);

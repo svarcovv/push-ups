@@ -163,10 +163,10 @@ def sender_host(address):
 def invitations(raw):
     emails = list(dict.fromkeys(terminal_text(a).lower() for a in terminal_text(raw).split(",") if a.strip()))
     # Keep input safe for the systemd EnvironmentFile, including on subsequent edits.
-    if not 1 <= len(emails) <= 7 or not all(
+    if not 1 <= len(emails) <= 8 or not all(
         len(a) <= 254 and re.fullmatch(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", a) for a in emails
     ):
-        raise ValueError("Enter 1 to 7 full addresses, e.g. name@example.org. Separate them with commas.")
+        raise ValueError("Enter 1 to 8 full addresses, e.g. name@example.org. Separate them with commas.")
     return {"CLUB_REGISTRATION": "invite", "CLUB_EMAILS": ",".join(emails)}
 
 

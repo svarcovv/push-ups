@@ -468,7 +468,7 @@ document.addEventListener('click',async e=>{
     const d=date(month+'-01');d.setMonth(d.getMonth()+(act==='prev'?-1:1));month=key(d).slice(0,7);render();break;
    }
    case 'invite':
-    if(isClub)show('Пригласить друга',`<p>${session.full?'В клубе уже семь участников.':session.open?'Отправь другу ссылку. Он сможет зарегистрироваться и подтвердить почту.':'Приглашённый участник сможет подтвердить почту по этой ссылке.'}</p><label>Ссылка на клуб<input readonly value="${escapeText(location.origin)}"></label><button class="primary wide" data-do="copy">Скопировать ссылку</button>`);
+    if(isClub)show('Пригласить друга',`<p>${session.full?'Все места в клубе заняты.':session.open?'Отправь другу ссылку. Он сможет зарегистрироваться и подтвердить почту.':'Приглашённый участник сможет подтвердить почту по этой ссылке.'}</p><label>Ссылка на клуб<input readonly value="${escapeText(location.origin)}"></label><button class="primary wide" data-do="copy">Скопировать ссылку</button>`);
     else if(mode==='demo')localView();
     else if(isIsland&&people.length===1){mode='demo';selected=null;goHome()}
     else profile(true);
