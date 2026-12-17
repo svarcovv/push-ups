@@ -78,10 +78,26 @@ class Registration(unittest.TestCase):
         self.assertIn("SMTP_PASS=sampleonly", data)
         self.assertNotIn("CLUB_REGISTRATION=open", data)
 
+    def test_terminal_paste_and_retry(self):
+        answers = ["missing-domain", "\x1b[200~Name111@Yandex.ru\u200b\x1b[201~",
+                   "no-host", "\ufeffSender@yandex.ru"]
+        with patch("builtins.input", side_effect=answers), \
+                patch("getpass.getpass", return_value="\x1b[200~AbCd 1234\x1b[201~"):
+            publish.configure("mail")
+        self.assertIn("CLUB_EMAILS=name111@yandex.ru\n", self.config.read_text())
+        self.smtp.return_value.__enter__.return_value.login.assert_called_once_with("sender@yandex.ru", "AbCd1234")
+
+    def test_retry_can_cancel_without_sending_or_writing(self):
+        with patch("builtins.input", side_effect=["not-an-email", ""]):
+            publish.configure("mail")
+        self.assertEqual(self.config.read_bytes(), self.original)
+        self.smtp.assert_not_called()
+        self.run.assert_not_called()
+
     def test_reject_invalid_addresses(self):
         for raw in ["", "a@invalid", "a@example.org\nCLUB_REGISTRATION=open",
                     ",".join(f"{i}@example.org" for i in range(8))]:
-            with self.assertRaises(RuntimeError):
+            with self.assertRaises(ValueError):
                 publish.invitations(raw)
-        with self.assertRaises(RuntimeError):
+        with self.assertRaises(ValueError):
             publish.sender_host("sender@mail.ru.example.org")

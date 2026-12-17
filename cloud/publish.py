@@ -134,21 +134,39 @@ def publish():
     print("HTTPS OK | https://push-ups.fun", flush=True)
 
 
+def terminal_text(value):
+    # Some SSH terminals pass bracketed paste markers to Python's input/getpass.
+    value = value.strip().removeprefix("\x1b[200~").removesuffix("\x1b[201~")
+    return value.strip().strip("\ufeff\u200b").strip()
+
+
+def prompt_address(prompt, validate):
+    while True:
+        value = terminal_text(input(prompt)).lower()
+        if not value:
+            print("Cancelled. Settings unchanged.")
+            return None
+        try:
+            return validate(value)
+        except ValueError as error:
+            print(error)
+
+
 def sender_host(address):
     if re.fullmatch(r"[a-z0-9._+-]+@(?:ya\.ru|yandex\.(?:ru|com|by|kz|uz))", address):
         return "smtp.yandex.ru"
     if re.fullmatch(r"[a-z0-9._+-]+@(?:mail|inbox|list|bk|internet)\.ru", address):
         return "smtp.mail.ru"
-    raise RuntimeError("Enter a Yandex or Mail.ru sender address")
+    raise ValueError("Enter a Yandex or Mail.ru sender address")
 
 
 def invitations(raw):
-    emails = list(dict.fromkeys(a.strip().lower() for a in raw.split(",") if a.strip()))
+    emails = list(dict.fromkeys(terminal_text(a).lower() for a in terminal_text(raw).split(",") if a.strip()))
     # Keep input safe for the systemd EnvironmentFile, including on subsequent edits.
     if not 1 <= len(emails) <= 7 or not all(
         len(a) <= 254 and re.fullmatch(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", a) for a in emails
     ):
-        raise RuntimeError("Enter 1 to 7 email addresses separated by commas. Nothing changed.")
+        raise ValueError("Enter 1 to 7 full addresses, e.g. name@example.org. Separate them with commas.")
     return {"CLUB_REGISTRATION": "invite", "CLUB_EMAILS": ",".join(emails)}
 
 
@@ -199,20 +217,20 @@ def configure(action):
         raise RuntimeError("Open an interactive SSH terminal")
     changes = {}
     if action == "allowlist" or mode == "setup":
-        raw = input("Allowed login emails (include yourself, comma separated, Enter to cancel): ")
-        if not raw.strip():
-            print("Cancelled. Settings unchanged.")
+        allowed = prompt_address("Allowed login emails (include yourself, comma separated, Enter to cancel): ",
+                                 invitations)
+        if not allowed:
             return
-        changes.update(invitations(raw))
+        changes.update(allowed)
     if action == "allowlist":
         apply_settings(old, changes, False)
         return
-    address = input("Sender email (Yandex or Mail.ru, Enter to cancel): ").strip().lower()
-    if not address:
-        print("Cancelled. Settings unchanged.")
+    sender = prompt_address("Sender email (Yandex or Mail.ru, Enter to cancel): ",
+                            lambda address: (address, sender_host(address)))
+    if not sender:
         return
-    host = sender_host(address)
-    secret = getpass.getpass("Mail app password (hidden): ").replace(" ", "")
+    address, host = sender
+    secret = terminal_text(getpass.getpass("Mail app password (hidden): ")).replace(" ", "")
     if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", secret):
         raise RuntimeError("Invalid app password format")
     try:
@@ -258,6 +276,8 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except (KeyboardInterrupt, EOFError):
+        sys.exit("Setup interrupted.")
     except Exception as error:
         print("PUSH-UPS SETUP:", error, file=sys.stderr)
         sys.exit(1)
