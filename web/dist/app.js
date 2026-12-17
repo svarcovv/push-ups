@@ -494,7 +494,10 @@ async function refresh(first=false){
    if(isClub){
     const fresh=await api('state');
     if(!fresh)return;
-    if(setupMode!==!!fresh.setup||limitReached!==!!fresh.full){setupMode=!!fresh.setup;limitReached=!!fresh.full;gateMode='';changed=true}
+    const invitedOnly=fresh.open===false;
+    if(setupMode!==!!fresh.setup||limitReached!==!!fresh.full||inviteOnly!==invitedOnly){
+      setupMode=!!fresh.setup;limitReached=!!fresh.full;inviteOnly=invitedOnly;gateMode='';changed=true
+    }
     if(!busy&&!modal.open){changed=changed||JSON.stringify(fresh)!==JSON.stringify(session);session=fresh.me?fresh:null;today=fresh.today||key(new Date())}
    }else{
     today=key(new Date());

@@ -1,4 +1,5 @@
-"""Enable HTTPS on the existing Nginx server, then optionally configure Yandex Mail."""
+"""Enable HTTPS on the existing Nginx server, then configure mail and control registration."""
+import argparse
 import getpass
 import json
 import os
@@ -133,38 +134,48 @@ def publish():
     print("HTTPS OK | https://push-ups.fun", flush=True)
 
 
-def mail():
-    if not sys.stdin.isatty() or not sys.stderr.isatty():
-        raise RuntimeError("Open an interactive SSH terminal to set up mail")
-    if MAIL.is_symlink() or not MAIL.is_file():
-        raise RuntimeError("Club configuration not found")
-    address = input("Yandex sender email (Enter to skip): ").strip().lower()
-    if not address:
-        print("SMTP skipped. Run publish.py --mail later.")
-        return
-    if not re.fullmatch(r"[a-z0-9._+-]+@(?:ya\.ru|yandex\.(?:ru|com|by|kz|uz))", address):
-        raise RuntimeError("Use the full address of the Yandex mailbox")
-    secret = getpass.getpass("Yandex app password (hidden): ").replace(" ", "")
-    if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", secret):
-        raise RuntimeError("Invalid app password format")
+def sender_host(address):
+    if re.fullmatch(r"[a-z0-9._+-]+@(?:ya\.ru|yandex\.(?:ru|com|by|kz|uz))", address):
+        return "smtp.yandex.ru"
+    if re.fullmatch(r"[a-z0-9._+-]+@(?:mail|inbox|list|bk|internet)\.ru", address):
+        return "smtp.mail.ru"
+    raise RuntimeError("Enter a Yandex or Mail.ru sender address")
+
+
+def invitations(raw):
+    emails = list(dict.fromkeys(a.strip().lower() for a in raw.split(",") if a.strip()))
+    # Keep input safe for the systemd EnvironmentFile, including on subsequent edits.
+    if not 1 <= len(emails) <= 7 or not all(
+        len(a) <= 254 and re.fullmatch(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", a) for a in emails
+    ):
+        raise RuntimeError("Enter 1 to 7 email addresses separated by commas. Nothing changed.")
+    return {"CLUB_REGISTRATION": "invite", "CLUB_EMAILS": ",".join(emails)}
+
+
+def updated_config(old, values):
+    lines = [line for line in old.decode().splitlines() if line.partition("=")[0].strip() not in values]
+    lines.extend(k + "=" + v for k, v in values.items() if v is not None)
+    return ("\n".join(lines) + "\n").encode()
+
+
+def apply_settings(old, changes, is_open):
+    if MAIL.read_bytes() != old:
+        raise RuntimeError("Configuration changed. Run again.")
     try:
-        with smtplib.SMTP_SSL("smtp.yandex.ru", 465, timeout=16, context=ssl.create_default_context()) as server:
-            server.login(address, secret)
-    except (OSError, smtplib.SMTPException):
-        raise RuntimeError("Yandex SMTP check failed. Mail settings were left intact.") from None
-    config_text = ("CLUB_MODE=club\nPUBLIC_ORIGIN=https://push-ups.fun\nCLUB_REGISTRATION=open\n"
-                   "CLUB_TZ=Europe/Minsk\nPORT=3387\nSMTP_HOST=smtp.yandex.ru\nSMTP_PORT=465\n"
-                   "SMTP_USER=" + address + "\nSMTP_FROM=" + address + "\nSMTP_PASS=" + secret + "\n")
-    old = MAIL.read_bytes()
-    try:
-        write(MAIL, config_text.encode(), 0o600)
+        write(MAIL, updated_config(old, changes), 0o600)
         run("systemctl", "restart", "push-ups.service")
-        for _ in range(20):
+        for _ in range(24):
             time.sleep(.5)
             try:
-                if health(True) == "club":
-                    print("PUSH-UPS LIVE | HTTPS OK | SMTP OK | registration open | 7 seats")
-                    return
+                if health(True) != "club":
+                    continue
+                state = json.loads(run("curl", "-fsS", "--max-time", "5", "--noproxy", "*",
+                                       "--resolve", NAME + ":443:127.0.0.1", "-H", "X-Push-Ups: 1",
+                                       "https://" + NAME + "/api/state", capture=True))
+                if state.get("open") is not is_open:
+                    raise RuntimeError("Unexpected registration mode")
+                print("PUSH-UPS LIVE | HTTPS OK | registration " + ("open" if is_open else "invite only"))
+                return
             except (subprocess.CalledProcessError, ValueError):
                 continue
         raise RuntimeError("Club health check failed")
@@ -174,17 +185,74 @@ def mail():
         raise
 
 
+def configure(action):
+    if MAIL.is_symlink() or not MAIL.is_file():
+        raise RuntimeError("Club configuration not found")
+    old = MAIL.read_bytes()
+    mode = health(True)
+    if action != "mail" and mode != "club":
+        raise RuntimeError("Configure mail first with --mail")
+    if action == "open":
+        apply_settings(old, {"CLUB_REGISTRATION": "open", "CLUB_EMAILS": None}, True)
+        return
+    if not sys.stdin.isatty() or not sys.stderr.isatty():
+        raise RuntimeError("Open an interactive SSH terminal")
+    changes = {}
+    if action == "allowlist" or mode == "setup":
+        raw = input("Allowed login emails (include yourself, comma separated, Enter to cancel): ")
+        if not raw.strip():
+            print("Cancelled. Settings unchanged.")
+            return
+        changes.update(invitations(raw))
+    if action == "allowlist":
+        apply_settings(old, changes, False)
+        return
+    address = input("Sender email (Yandex or Mail.ru, Enter to cancel): ").strip().lower()
+    if not address:
+        print("Cancelled. Settings unchanged.")
+        return
+    host = sender_host(address)
+    secret = getpass.getpass("Mail app password (hidden): ").replace(" ", "")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", secret):
+        raise RuntimeError("Invalid app password format")
+    try:
+        with smtplib.SMTP_SSL(host, 465, timeout=16, context=ssl.create_default_context()) as server:
+            server.login(address, secret)
+    except smtplib.SMTPAuthenticationError:
+        raise RuntimeError("SMTP login rejected. Check your app password and mail client access.") from None
+    except (OSError, smtplib.SMTPException):
+        raise RuntimeError("SMTP connection failed: " + host + ":465. Settings unchanged.") from None
+    print("SMTP login OK", flush=True)
+    changes.update(CLUB_MODE="club", PUBLIC_ORIGIN="https://" + NAME,
+                   SMTP_HOST=host, SMTP_PORT="465", SMTP_USER=address, SMTP_FROM=address, SMTP_PASS=secret)
+    is_open = mode == "club" and b"CLUB_REGISTRATION=open" in old.splitlines()
+    apply_settings(old, changes, is_open)
+
+
 def main():
     if os.geteuid() != 0:
         raise RuntimeError("Run as administrator using sudo")
-    os.umask(0o022)
-    if "--mail" not in sys.argv:
+    os.umask(0o077)
+    parser = argparse.ArgumentParser()
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--https", action="store_true")
+    group.add_argument("--mail", action="store_true")
+    group.add_argument("--allowlist", action="store_true")
+    group.add_argument("--open-registration", action="store_true")
+    args = parser.parse_args()
+    if args.open_registration:
+        configure("open")
+    elif args.allowlist:
+        configure("allowlist")
+    elif args.mail:
+        configure("mail")
+    else:
         publish()
-    if "--https" not in sys.argv:
-        if health(True) == "club" and "--mail" not in sys.argv:
-            print("Club already active. Existing settings preserved.")
-        else:
-            mail()
+        if not args.https:
+            if health(True) == "club":
+                print("Club already active. Existing settings preserved.")
+            else:
+                configure("mail")
 
 
 if __name__ == "__main__":

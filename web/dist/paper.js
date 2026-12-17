@@ -31,10 +31,10 @@ function goalRing(done,goal){
 }
 
 function passField(label,name='password',current=false){
- return `<label>${label}<span class="secret"><input type="password" name="${name}" autocomplete="${current?'current-password':'new-password'}" placeholder="${current?'Твой пароль':'Не меньше 10 символов'}" minlength="10" maxlength="128" required><button type="button" class="iconBtn" aria-label="Показать пароль" data-do="eye">${icon('eye',20)}</button></span></label>`;
+ return `<label>${label}<span class="secret"><input type="password" name="${name}" autocomplete="${current?'current-password':'new-password'}" placeholder="${current?'Твой пароль':'От 10 символов'}" minlength="10" maxlength="128" required><button type="button" class="iconBtn" aria-label="Показать пароль" data-do="eye">${icon('eye',20)}</button></span></label>`;
 }
 const gate=document.querySelector('#gate');
-let gateMode='',limitReached=false,resendTimer;
+let gateMode='',limitReached=false,inviteOnly=false,resendTimer;
 function gateForm(step){
  clearTimeout(resendTimer);
  const previous=gate.querySelector('input[name=email], #loginForm input[name=login]')?.value.trim()||'';
@@ -44,19 +44,20 @@ function gateForm(step){
  const locked=step==='setup',enter=step==='login';
  const title=locked?'Клуб на разминке':enter?'Вход в клуб':'Регистрация';
  let form;
- if(locked)form='<p>Готовим почту для подтверждения регистрации. Загляни чуть позже.</p>';
+ if(locked)form='<p>Регистрация пока закрыта. Загляни чуть позже.</p>';
  else if(enter)form=`<form id="loginForm">
  <label>Почта или логин<input name="login" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="name@example.com" value="${escapeText(email)}" required></label>
  ${passField('Пароль','password',true)}<button class="primary wide">Войти</button></form>
- ${limitReached?'<p class="hint">Все семь мест уже заняты.</p>':'<div class="alternate">Впервые здесь? <button data-do="signup">Создать аккаунт</button></div>'}`;
+ ${limitReached?'<p class="hint">Все семь мест уже заняты.</p>':'<div class="alternate">'+(inviteOnly?'Есть приглашение?':'Впервые здесь?')+' <button data-do="signup">Создать аккаунт</button></div>'}`;
  else form=`<form id="signupForm">
  <fieldset name="details" aria-label="Данные аккаунта">
+ ${inviteOnly?'<p class="hint">Код придёт только на почту, которую добавили в список приглашённых.</p>':''}
  <label>Почта<input type="email" name="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="name@example.com" value="${escapeText(email)}" required></label>
  <label>Логин<input name="login" autocomplete="username" minlength="3" maxlength="24" autocapitalize="none" spellcheck="false" placeholder="От 3 до 24 символов" required></label>
  ${passField('Пароль')}
  </fieldset>
  <fieldset name="confirmation" aria-label="Подтверждение почты" hidden disabled>
- <p>Код для <b id="codeEmail"></b> действует 10 минут.</p>
+ <p>${inviteOnly?'Если адрес в списке, письмо придёт на':'Письмо отправлено на'} <b id="codeEmail"></b>. Код действует 10 минут.</p>
  <label>Код из письма<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required></label>
  </fieldset>
  <button class="primary wide">${icon('mail')}Получить код</button></form>
